@@ -89,18 +89,63 @@ end
 local result = {status="unsupported",stats=stats,totalDps=json.null,warnings={},skills={}}
 if #request.skillGroups == 0 then return send(result) end
 if o.SpiritUnreserved and o.SpiritUnreserved < 0 then return unsupported("SPIRIT") end
-for i,s in ipairs(o.SkillDPS or {}) do
-    local g = request.skillGroups[i]
-    if not g or kind(data.gems[g.skillId]) ~= "minion" or s.count ~= g.minionCount or not s.dps or s.dps <= 0 then
-        return unsupported("DPS")
-    end
-    table.insert(result.skills,{name=s.name,skill=s.skillPart,dps=s.dps,count=s.count})
-end
-if #result.skills == 1 and #request.skillGroups == 1 and o.Minion and o.FullDPS and o.FullDPS > 0 then
-    result.status="success"
-    result.totalDps=o.FullDPS
-else
-    result.warnings={"DPS"}
+-- SkillDPS is ranked by damage, not socket order. Bind the active effect
+-- to its original gem before reading the sorted rows.
+local function reject(reason)
     result.skills={}
+    result.warnings={reason}
+    return send(result)
 end
+local requested, byName = {}, {}
+for i,g in ipairs(request.skillGroups) do
+    if requested[g.skillId] then return reject("DUPLICATE") end
+    if kind(data.gems[g.skillId]) ~= "minion" then return reject("DPS") end
+    if #request.skillGroups > 1 and not g.skillId:match("^Metadata/Items/Gems/SkillGemSkeletal%a+$") then
+        return reject("COMBINATION")
+    end
+    requested[g.skillId]=i
+end
+for _,a in ipairs(build.calcsTab.mainEnv.player.activeSkillList) do
+    local src=a.activeEffect.srcInstance
+    local i=src and requested[src.gemId]
+    if i and a.minion then
+        local name=a.activeEffect.grantedEffect.name
+        if result.skills[i] or byName[name] then return reject("DPS") end
+        if #request.skillGroups > 1 and not a.skillTypes[SkillType.MultipleReservation] then
+            return reject("COMBINATION")
+        end
+        local row={skillId=src.gemId,name=name,minion=a.minion.minionData.name,
+            count=request.skillGroups[i].minionCount,contribution=0,components={},
+            spirit=a.skillData.SpiritReservedBase}
+        result.skills[i]=row
+        byName[name]=row
+    end
+end
+local sum=0
+for _,s in ipairs(o.SkillDPS or {}) do
+    local row=byName[s.source or s.name]
+    if not row or not s.dps or s.dps<=0 then return reject("DPS") end
+    if s.source then
+        -- PoB2 has already chosen the best source for non-stacking ailments.
+        if s.count~=1 or not s.name:match("^Best .+ DPS$") then return reject("DPS") end
+        table.insert(row.components,{name=s.name,dps=s.dps})
+    else
+        local prefix=row.minion..": "
+        if row.dps or s.count~=row.count or not s.skillPart or s.skillPart:sub(1,#prefix)~=prefix then
+            return reject("DPS")
+        end
+        row.skill=s.skillPart
+        row.dps=s.dps
+    end
+    row.contribution=row.contribution+s.dps*s.count
+    sum=sum+s.dps*s.count
+end
+for i=1,#request.skillGroups do
+    if not result.skills[i] or not result.skills[i].dps then return reject("DPS") end
+end
+if not o.FullDPS or o.FullDPS<=0 or math.abs(sum-o.FullDPS)>o.FullDPS*1e-8 then
+    return reject("DPS")
+end
+result.status="success"
+result.totalDps=o.FullDPS
 send(result)

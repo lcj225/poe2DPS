@@ -134,9 +134,17 @@ function App() {
     SLOT: l("장비 슬롯 불일치", "Slot mismatch"),
     ITEM: l("장비 해석 실패", "Invalid item"),
     SPIRIT: l("정신력 초과", "Insufficient Spirit"),
+    DUPLICATE: l(
+      "같은 젬은 한 그룹에서 수량을 조절하세요.",
+      "Use one group per gem and adjust the count.",
+    ),
+    COMBINATION: l(
+      "다중 계산은 서로 다른 해골 소환 젬만 지원합니다.",
+      "Multi-group calculations require distinct skeletal summons.",
+    ),
     DPS: l(
-      "단일 소환수 그룹의 확인 가능한 DPS만 지원",
-      "Only a single supported minion group can be evaluated",
+      "소환수별 피해를 구분할 수 없어 합산을 보류했습니다.",
+      "Unable to attribute all damage to minions.",
     ),
   };
   const groups = b.skillGroups;
@@ -493,6 +501,21 @@ function App() {
               {s.skill}
               <br />
               {s.dps} × {s.count}
+              {s.components.map((v, j) => (
+                <span key={j}>
+                  <br />+ {v.dps} · {v.name}
+                </span>
+              ))}
+              <br />
+              <strong>
+                {l("기여 DPS", "Contribution")} {s.contribution}
+              </strong>
+              {s.spirit != null && (
+                <>
+                  <br />
+                  {l("정신력 점유", "Spirit reserved")} {s.spirit}
+                </>
+              )}
             </p>
           ))}
           <p>

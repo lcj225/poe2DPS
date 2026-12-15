@@ -101,6 +101,79 @@ test(
       assert.equal(r.stats.Life, 1113);
       assert.equal(r.totalDps, 31.2440625);
     });
+    const skeleton = (type, minionCount = 1) => ({
+      ...skill,
+      skillId: skill.skillId.replace("Warrior", type),
+      minionCount,
+    });
+    await t.test("match sorted rows back to socket order", async () => {
+      const r = await calculate({ skillGroups: [skeleton("Sniper"), skill] });
+      assert.equal(r.totalDps, 37.14375);
+      assert.equal(r.stats.SpiritReserved, 55);
+      assert.deepEqual(
+        r.skills.map((s) => [s.skillId, s.contribution, s.spirit]),
+        [
+          [skeleton("Sniper").skillId, 9.975, 33],
+          [skill.skillId, 27.16875, 22],
+        ],
+      );
+      assert.equal(
+        resultSchema.safeParse({ ...r, totalDps: 99 }).success,
+        false,
+      );
+      const three = await calculate({
+        skillGroups: [
+          skeleton("Warrior", 2),
+          skeleton("FrostMage"),
+          skeleton("StormMage"),
+        ],
+      });
+      assert.equal(three.totalDps, 61.6365);
+      assert.equal(three.stats.SpiritReserved, 85);
+    });
+    await t.test("best ignite is counted once", async () => {
+      const r = await calculate({ skillGroups: [skeleton("Arsonist")] });
+      assert.equal(r.totalDps, 15.363413345161);
+      assert.equal(r.skills[0].components[0].name, "Best Ignite DPS");
+      assert.equal(r.skills[0].dps, 15.35625);
+    });
+    await t.test(
+      "over-reservation rejects even a positive engine total",
+      async () => {
+        const r = await calculate({
+          skillGroups: [skill, skeleton("Sniper", 6)],
+        });
+        assert.deepEqual(r.warnings, ["SPIRIT"]);
+        assert.equal(r.totalDps, null);
+      },
+    );
+    await t.test(
+      "ignite belongs to its source, not to the other summon",
+      async () => {
+        const r = await calculate({
+          skillGroups: [skeleton("Sniper"), skeleton("Arsonist")],
+        });
+        assert.equal(r.totalDps, 25.338413345161);
+        assert.equal(r.stats.SpiritReserved, 75);
+        assert.deepEqual(r.skills[0].components, []);
+        assert.equal(r.skills[1].components[0].name, "Best Ignite DPS");
+        assert.equal(r.skills[1].contribution, 15.363413345161);
+      },
+    );
+    await t.test("unattributed Full DoT is not per-minion DPS", async () => {
+      const r = await calculate({
+        skillGroups: [
+          {
+            ...skill,
+            minionCount: 1,
+            skillId: "Metadata/Items/Gems/SkillGemSpiralingConspiracy",
+          },
+        ],
+      });
+      assert.deepEqual(r.warnings, ["DPS"]);
+      assert.equal(r.totalDps, null);
+      assert.deepEqual(r.skills, []);
+    });
     await t.test("unsupported stays null", async () => {
       for (const change of [
         { skillGroups: [] },

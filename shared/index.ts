@@ -41,7 +41,14 @@ export const resultSchema = z
       .array(
         z.object({
           name: id,
-          skill: z.string().optional(),
+          skill: id,
+          skillId: id,
+          minion: id,
+          contribution: z.number().positive(),
+          spirit: z.number().nonnegative().optional(),
+          components: z.array(
+            z.object({ name: id, dps: z.number().positive() }),
+          ),
           dps: z.number().positive(),
           count: positive,
         }),
@@ -50,8 +57,23 @@ export const resultSchema = z
   })
   .refine((r) =>
     r.status === "success"
-      ? r.totalDps !== null && !!r.skills?.length
-      : r.totalDps === null,
+      ? r.totalDps !== null &&
+        !!r.skills?.length &&
+        new Set(r.skills.map((s) => s.skillId)).size === r.skills.length &&
+        r.skills.every(
+          (s) =>
+            Math.abs(
+              s.contribution -
+                s.dps * s.count -
+                s.components.reduce((sum, c) => sum + c.dps, 0),
+            ) <=
+            s.contribution * 1e-8,
+        ) &&
+        Math.abs(
+          r.skills.reduce((sum, s) => sum + s.contribution, 0) - r.totalDps,
+        ) <=
+          r.totalDps * 1e-8
+      : r.totalDps === null && !r.skills?.length,
   );
 export type CalculationResult = z.infer<typeof resultSchema>;
 export const catalogSchema = z.object({
