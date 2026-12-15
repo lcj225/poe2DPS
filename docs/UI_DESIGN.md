@@ -1,13 +1,13 @@
-# poe2DPS UI 설계 v0.2
+# poe2DPS UI 설계 v0.3
 
-상태: 화면 구성 및 배치 설계 초안. 기준: [DESIGN.md](DESIGN.md) v0.3.
+상태: 화면 구성 및 배치 설계 초안. 기준: [DESIGN.md](DESIGN.md) v0.4.
 React + TypeScript 기반 로컬 웹 UI를 대상으로 한다. 구현 코드, 실제 API 호출, PoB2 실행은 포함하지 않는다.
 
 ## 1. 설계 원칙
 - 데스크톱 중심의 단일 대시보드. 캐릭터 스펙과 DPS 결과를 편집 중에도 유지한다.
 - 한국어/영어 전환, 키보드 접근, 명확한 오류 및 미지원 상태.
 - 다크 테마와 금색 강조는 제안이며 확정 디자인은 아니다.
-- 초기 작업 빌드 하나만 메모리에 유지한다. 빌드 저장, 원본 비교, 그래픽 패시브 트리, 사용자 지정 전투 조건, 버전 관리 UI는 향후 범위.
+- 초기 작업 빌드 하나만 메모리에 유지한다. 빌드 저장, 원본 비교, 사용자 지정 전투 조건, 버전 관리 UI는 향후 범위.
 - 화면 예시 수치는 가상 데이터이며 실제 계산 결과가 아니다.
 
 ## 2. 전체 레이아웃
@@ -71,7 +71,24 @@ React + TypeScript 기반 로컬 웹 UI를 대상으로 한다. 구현 코드, �
 ```
 - 한영 검색, 할당 목록 및 전체 검색, 노드 상세, 할당/해제.
 - 연결 조건과 포인트 검증은 데이터 확보 후 지원. 검증 불가 상태는 안내.
-- 그래픽 트리는 향후 개발.
+- 그래픽 트리 보기를 기본 제공하고 목록 보기를 유지한다. 두 보기의 할당 상태와 검색 결과는 동일 작업 빌드에서 동기화한다.
+- GGG 공식 export의 노드 좌표, 연결선, 아이콘 및 활성/비활성 리소스를 사용 조건 확인 후 활용한다. 전체 트리를 단일 이미지로 처리하지 않고 노드별 상호작용을 지원한다.
+- 마우스 클릭으로 할당/해제, 휠 확대/축소, 드래그 이동, 호버 효과 설명, 검색 결과 강조 및 이동, 직업 시작점/전직 트리 표시, 사용/잔여 포인트 표시.
+- 할당된 노드와 연결선, 할당 가능 노드, 미할당 노드를 시각적으로 구분한다. 연결 단절 및 포인트 초과 등 검증된 규칙에 위배되는 변경은 차단하고 사유를 표시한다. 미검증 특수 규칙은 경고한다.
+- 중앙 영역 확대 모드를 제공하는 방향으로 설계하며 기본 화면에서는 좌우 스펙/DPS 패널을 유지한다.
+- 변경 성공 시 자동/수동 계산 정책에 따라 스펙과 DPS를 갱신한다.
+- 이미지 또는 좌표 누락 시 목록 보기로 접근 가능하게 한다. 한국어 설명 누락 시 영어 원문과 누락 표시를 제공한다.
+- React + PixiJS는 우선 검토 후보이며 성능/호환성 검증 후 확정한다.
+
+```text
+[트리 보기] [목록 보기] [검색] [사용/잔여 포인트]
+[일반 트리 / 전직 트리] [확대/축소] [화면 맞춤]
++------------------------------------------------+
+|      노드와 연결선 (클릭/드래그/휠)             |
+|      검색 강조 및 활성/비활성 아이콘            |
++------------------------------------------------+
+[선택 노드 효과 / 할당 조건 / 오류 안내]
+```
 
 ## 6. 중앙: 스킬 젬 탭
 ```text
@@ -122,7 +139,7 @@ React + TypeScript 기반 로컬 웹 UI를 대상으로 한다. 구현 코드, �
 5. 종료/새로고침 시 작업 빌드 유실 가능. 빌드 저장 및 비교 기능은 향후 개발.
 
 ## 11. React 화면 구성 후보
-AppShell, CharacterImportBar, CharacterStatsPanel, BuildEditorTabs, PassiveEditor, SkillGemEditor, SupportGemPicker, EquipmentEditor, ItemTextImportDialog, DpsPanel, SettingsDialog, StatusBar.
+AppShell, CharacterImportBar, CharacterStatsPanel, BuildEditorTabs, PassiveEditor, PassiveTreeView, PassiveListView, PassiveNodeTooltip, SkillGemEditor, SupportGemPicker, EquipmentEditor, ItemTextImportDialog, DpsPanel, SettingsDialog, StatusBar.
 컴포넌트 명칭과 상세 디자인은 구현 단계에서 조정한다.
 
 ## 12. 설계 범위 및 미확정 사항
@@ -133,3 +150,5 @@ AppShell, CharacterImportBar, CharacterStatsPanel, BuildEditorTabs, PassiveEdito
 ## 변경 이력
 - v0.1: 초기 UI 배치.
 - v0.2: 상세 능력치 탭, 검색, 출처 및 적용 범위/조건/계산 유형 표시 추가.
+
+- v0.3: 공식 이미지 기반 그래픽 패시브 트리 및 목록 동기화, 검색/확대/이동/전직/할당 검증 설계 추가.
