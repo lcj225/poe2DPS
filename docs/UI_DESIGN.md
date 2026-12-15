@@ -1,7 +1,7 @@
-# poe2DPS UI 설계 v0.3
+# poe2DPS UI 설계 v0.4
 
-상태: 화면 구성 및 배치 설계 초안. 기준: [DESIGN.md](DESIGN.md) v0.4.
-React + TypeScript 기반 로컬 웹 UI를 대상으로 한다. 구현 코드, 실제 API 호출, PoB2 실행은 포함하지 않는다.
+상태: 화면 구성 및 배치 설계 초안. 기준: [DESIGN.md](DESIGN.md) v0.5.
+React + TypeScript 기반 로컬 웹 UI를 대상으로 한다. Node.js + TypeScript + Fastify 백엔드와 shared 패키지의 공통 모델/API 계약을 사용한다. 구현 코드, 실제 API 호출, PoB2 실행은 포함하지 않는다.
 
 ## 1. 설계 원칙
 - 데스크톱 중심의 단일 대시보드. 캐릭터 스펙과 DPS 결과를 편집 중에도 유지한다.
@@ -152,3 +152,5 @@ AppShell, CharacterImportBar, CharacterStatsPanel, BuildEditorTabs, PassiveEdito
 - v0.2: 상세 능력치 탭, 검색, 출처 및 적용 범위/조건/계산 유형 표시 추가.
 
 - v0.3: 공식 이미지 기반 그래픽 패시브 트리 및 목록 동기화, 검색/확대/이동/전직/할당 검증 설계 추가.
+
+- v0.4: 백엔드 기술 변경 및 공통 TypeScript 모델 반영. 화면 배치와 기능 범위는 유지.
