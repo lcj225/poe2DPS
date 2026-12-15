@@ -8,7 +8,8 @@
   ],
   "scripts": {
     "dev": "concurrently \"npm run dev -w backend\" \"npm run dev -w frontend\"",
-    "build": "npm run build -w shared && npm run build -w backend && npm run build -w frontend"
+    "build": "npm run build -w shared && npm run build -w backend && npm run build -w frontend",
+    "import:passives": "node scripts/import-passives.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.0",
