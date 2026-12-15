@@ -6,5 +6,8 @@
   "types": "./dist/index.d.ts",
   "scripts": {
     "build": "tsc index.ts --declaration --outDir dist --target ES2022 --module NodeNext --strict"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
   }
 }

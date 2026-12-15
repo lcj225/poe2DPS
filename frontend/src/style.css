@@ -1,1 +1,122 @@
-*{box-sizing:border-box}body{margin:0;background:#151515;color:#eee;font:16px system-ui}header,footer,section{padding:18px;border:1px solid #544831;background:#202020}header,nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header strong,h2{color:#d5b67a}main{display:grid;grid-template-columns:25fr 48fr 27fr;gap:8px;padding:8px;min-height:75vh}button,input{background:#303030;color:#eee;border:1px solid #786344;padding:10px;border-radius:4px}button[aria-pressed=true]{border-color:#e3c078}button:disabled{opacity:.5}@media(max-width:850px){main{grid-template-columns:1fr}}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #151515;
+  color: #eee;
+  font: 16px system-ui;
+}
+header,
+footer,
+section {
+  padding: 18px;
+  border: 1px solid #544831;
+  background: #202020;
+}
+header,
+nav {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+header strong,
+h2 {
+  color: #d5b67a;
+}
+main {
+  display: grid;
+  grid-template-columns: 25fr 48fr 27fr;
+  gap: 8px;
+  padding: 8px;
+  min-height: 75vh;
+}
+button,
+input {
+  background: #303030;
+  color: #eee;
+  border: 1px solid #786344;
+  padding: 10px;
+  border-radius: 4px;
+}
+button[aria-pressed="true"] {
+  border-color: #e3c078;
+}
+button:disabled {
+  opacity: 0.5;
+}
+@media (max-width: 850px) {
+  main {
+    grid-template-columns: 1fr;
+  }
+}
+section,
+fieldset {
+  min-width: 0;
+}
+fieldset {
+  border: 1px solid #544831;
+  margin: 12px 0;
+}
+select,
+textarea {
+  max-width: 100%;
+  background: #272724;
+  color: #eee;
+  border: 1px solid #786344;
+  padding: 9px;
+  border-radius: 4px;
+}
+textarea {
+  width: 100%;
+  margin: 12px 0;
+}
+input {
+  max-width: 100%;
+}
+input[type="number"] {
+  width: 77px;
+}
+button:enabled {
+  cursor: pointer;
+}
+button:enabled:hover,
+button[aria-pressed="true"] {
+  background: #574529;
+}
+nav {
+  margin-bottom: 18px;
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid #383735;
+  padding-bottom: 6px;
+  margin: 10px 0;
+}
+output {
+  font-size: 2rem;
+  color: #ecc98a;
+  overflow-wrap: anywhere;
+}
+mark {
+  background: #553821;
+  color: #ffdf96;
+}
+small,
+footer {
+  color: #c4beb3;
+}
+canvas {
+  display: block;
+  margin-top: 10px;
+}
+main {
+  grid-template-columns: minmax(210px, 1fr) minmax(0, 2.3fr) minmax(220px, 1fr);
+}
+@media (max-width: 900px) {
+  main {
+    grid-template-columns: 1fr;
+  }
+}

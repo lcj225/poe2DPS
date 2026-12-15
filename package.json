@@ -9,10 +9,14 @@
   "scripts": {
     "dev": "concurrently \"npm run dev -w backend\" \"npm run dev -w frontend\"",
     "build": "npm run build -w shared && npm run build -w backend && npm run build -w frontend",
-    "import:passives": "node scripts/import-passives.mjs"
+    "import:passives": "node scripts/import-passives.mjs",
+    "import:pob": "node scripts/build-host.mjs && node --import tsx backend/src/import.ts",
+    "test": "node --import tsx tests/app.mjs",
+    "test:local": "node --import tsx tests/app.mjs --local"
   },
   "devDependencies": {
     "concurrently": "^9.1.0",
+    "prettier": "^3.10.3",
     "typescript": "^5.8.0"
   }
 }

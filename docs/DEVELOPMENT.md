@@ -1,8 +1,11 @@
-# 초기 개발 실행
+# 로컬 개발
 
-Node.js 24 LTS 권장. 루트에서 `npm install`, `npm run build`, `npm run dev` 실행. UI: http://127.0.0.1:5173. API: http://127.0.0.1:8080/api/v1/health.
+검증 범위는 [개발 상태](DEVELOPMENT_STATUS.md)를 참조한다. Windows x64, Node.js 및 npm, .NET Framework 4.x의 64비트 csc.exe를 사용한다.
 
-현재는 초기 화면과 API 골격만 제공한다. 계산 API는 엔진 미연동 상태를 명시적으로 반환하며 실제 DPS를 생성하지 않는다. 캐릭터 가져오기, 데이터 변환, 편집, PoB2 실행 및 한국어 게임 데이터는 미구현. 의존성 설치 및 빌드 검증 필요.
+1. npm ci 후 npm run build 실행.
+2. [GGG export](https://github.com/grindinggear/poe2-skilltree-export)의 data.json과 assets가 있는 폴더를 인자로 npm run import:passives -- "폴더" 실행.
+3. [PoB2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2)의 신뢰할 수 있는 소스를 engine/pob2에 풀어 src/HeadlessWrapper.lua와 runtime/lua51.dll이 그 아래에 위치하게 한다. npm run import:pob 실행. 로컬 실행기와 카탈로그를 data/local에 생성한다.
+4. npm test는 스키마 검사, npm run test:local은 PoB2 0.26.0 및 GGG 실데이터 통합 검사까지 실행한다. 데이터 버전 변경 시 기준값을 별도로 대조한다.
+5. npm run dev 실행 후 http://127.0.0.1:5173/ 접속. API 상태는 http://127.0.0.1:8080/api/v1/health 에서 확인한다. 데이터 교체 후 서버를 재시작한다.
 
-## 패시브 프로토타입
-GGG ZIP을 로컬에서 풀고 `node scripts/import-passives.mjs "압축을 푼 폴더"` 실행. 로컬 데이터는 커밋하지 않는다. Canvas 기반 임시 렌더러는 직선 연결, 아이콘, 이동, 버튼 확대, 영문 검색 및 자유 선택을 제공한다. 실제 할당 규칙, 한국어, PixiJS, 전직 전용 보기 및 DPS는 미검증/미구현이다.
+원본 ZIP, 게임 리소스, 추출물, 엔진 바이너리, 캐릭터 정보는 커밋하지 않는다.
