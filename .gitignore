@@ -3,3 +3,5 @@ dist/
 .env
 /data/assets/
 /engine/pob2/
+
+/data/local/
