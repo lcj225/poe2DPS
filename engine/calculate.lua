@@ -9,6 +9,7 @@ newBuild()
 local function send(value)
     io.write(json.encode(value), "\n")
 end
+if request.api or request.xml then return send(assert(loadfile("../../import.lua"))(request)) end
 local function unsupported(reason)
     send({status="unsupported", totalDps=json.null, warnings={reason}})
 end

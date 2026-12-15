@@ -1,11 +1,15 @@
+import { registerCharacters } from "./characters.js";
 import Fastify from "fastify";
 import { buildSchema } from "@poe2dps/shared";
 import { registerData, repository } from "./passives.js";
 import { calculate } from "./engine.js";
-export async function createApp() {
+export async function createApp(
+  config?: Parameters<typeof registerCharacters>[2],
+) {
   const app = Fastify({ bodyLimit: 200000 });
   const repo = await repository();
   registerData(app, repo);
+  registerCharacters(app, repo, config);
   app.get("/api/v1/health", async () => ({
     status: "ok",
     tree: repo.catalog?.tree ?? null,

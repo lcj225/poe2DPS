@@ -1,7 +1,9 @@
 import { execFile } from "node:child_process";
 import { resolve } from "node:path";
 import { resultSchema, type Build } from "@poe2dps/shared";
-export function invoke(input: Build | { catalog: true }): Promise<unknown> {
+export function invoke(
+  input: Build | { catalog: true } | { api: unknown } | { xml: string },
+): Promise<unknown> {
   return new Promise((accept, reject) => {
     const child = execFile(
       resolve(import.meta.dirname, "../../data/local/lua-host.exe"),

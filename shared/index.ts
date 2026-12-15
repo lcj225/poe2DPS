@@ -127,3 +127,59 @@ export const passiveSchema = z
     );
   });
 export type Passive = z.infer<typeof passiveSchema>[number];
+
+export const characterSummary = z.object({
+  name: z.string().min(1).max(100),
+  class: id,
+  level: positive.max(100),
+  league: id.optional(),
+});
+const apiItem = z.looseObject({
+  typeLine: z.string().max(500),
+  properties: z.array(z.unknown()).default([]),
+});
+export const apiCharacter = characterSummary.extend({
+  passives: z.object({
+    hashes: z.array(positive).max(500),
+    specialisations: z.record(z.string(), z.array(positive)).optional(),
+    skill_overrides: z.unknown().optional(),
+    mastery_effects: z.unknown().optional(),
+    quest_stats: z.unknown().optional(),
+  }),
+  equipment: z
+    .array(
+      apiItem.extend({
+        inventoryId: id,
+        name: z.string().default(""),
+        ilvl: z.int().nonnegative().default(0),
+        frameType: z.int(),
+      }),
+    )
+    .max(100),
+  skills: z
+    .array(apiItem.extend({ socketedItems: z.array(apiItem).optional() }))
+    .max(100),
+  jewels: z.array(z.unknown()).optional(),
+});
+export const importRequest = z.discriminatedUnion("source", [
+  z.strictObject({
+    source: z.literal("ggg"),
+    name: characterSummary.shape.name,
+  }),
+  z.strictObject({
+    source: z.literal("local"),
+    text: z.string().trim().min(1).max(4_000_000),
+  }),
+]);
+export const importResult = z.object({
+  build: buildSchema,
+  baseClass: id,
+  ascendancy: id.optional(),
+  league: id.optional(),
+  warnings: z.array(z.string()),
+  source: z.enum(["ggg", "json", "pob"]),
+});
+export type Imported = z.infer<typeof importResult>;
+export const characterList = z.object({
+  characters: z.array(characterSummary),
+});

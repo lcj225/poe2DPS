@@ -1,9 +1,11 @@
+import { Importer } from "./Importer";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   buildSchema,
   resultSchema,
   type Build,
+  type Imported,
   type CalculationResult,
   type Catalog,
 } from "@poe2dps/shared";
@@ -50,6 +52,22 @@ function App() {
     [slot, L] = useState("Helmet"),
     [draft, D] = useState("");
   const seq = useRef(0);
+  const [imported, remember] = useState<Imported>();
+  function acceptImport(value: Imported) {
+    seq.current++;
+    A(false);
+    X("");
+    R(undefined);
+    S(false);
+    remember(value);
+    set(value.build);
+    Q("");
+    F("");
+    T(0);
+    const first = value.build.equipment[0];
+    L(first?.slot ?? "Helmet");
+    D(first?.itemText ?? "");
+  }
   const l = (ko: string, eng: string) => (en ? eng : ko);
   useEffect(() => {
     Promise.all(
@@ -226,11 +244,24 @@ function App() {
             onChange={(e) => character({ level: +e.target.value })}
           />
         </label>
-        <button disabled>
-          {l("GGG 조회 미연동", "GGG import unavailable")}
-        </button>
+        <Importer
+          en={en}
+          disabled={busy}
+          dirty={b !== empty || !!draft}
+          apply={acceptImport}
+        />
         <button onClick={() => E(!en)}>{en ? "KO" : "EN"}</button>
       </header>
+      {imported && (
+        <aside>
+          {l("가져온 원본", "Imported from")} · {imported.source.toUpperCase()}{" "}
+          · {imported.baseClass} {imported.ascendancy} {imported.league} ·{" "}
+          {l(
+            "편집용 변환본입니다. 누락된 옵션과 수량을 확인하세요.",
+            "Editable conversion. Check omissions and counts.",
+          )}
+        </aside>
+      )}
       {missing && (
         <p role="alert">
           {l("PoB2 데이터 필요", "PoB2 data required")} · npm run import:pob

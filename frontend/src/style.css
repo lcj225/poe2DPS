@@ -120,3 +120,41 @@ main {
     grid-template-columns: 1fr;
   }
 }
+dialog {
+  width: min(640px, 94vw);
+  max-height: 90vh;
+  background: #202020;
+  color: #eee;
+  border: 1px solid #947142;
+  border-radius: 10px;
+  padding: 20px;
+}
+dialog::backdrop {
+  background: #000a;
+}
+dialog h2 {
+  margin: 0;
+}
+dialog legend,
+dialog a {
+  color: #e8c587;
+}
+dialog .row {
+  align-items: center;
+}
+dialog button,
+dialog select,
+dialog a {
+  margin: 4px;
+}
+dialog p {
+  line-height: 1.5;
+}
+dialog li,
+aside {
+  color: #ebcc97;
+}
+aside {
+  padding: 10px 18px;
+  background: #322919;
+}

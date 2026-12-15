@@ -188,3 +188,191 @@ test(
     });
   },
 );
+import { createHash } from "node:crypto";
+import { deflateSync } from "node:zlib";
+const api = "/api/v1/characters/";
+const profile = {
+  name: "임시검증",
+  class: "Witch",
+  level: 80,
+  league: "Standard",
+};
+const detail = {
+  ...profile,
+  passives: { hashes: [44871] },
+  skills: [
+    {
+      typeLine: "Skeletal Warrior",
+      properties: [{ name: "Level", values: [["10", 0]] }],
+    },
+  ],
+  equipment: [
+    {
+      typeLine: "Rusted Greathelm",
+      name: "Test Guard",
+      inventoryId: "Helm",
+      frameType: 2,
+      ilvl: 60,
+      properties: [],
+      explicitMods: ["+50 to maximum Life"],
+    },
+  ],
+};
+function client(app) {
+  let cookie = "";
+  return async (route, payload, headers = {}) => {
+    const r = await app.inject({
+      method: payload ? "POST" : "GET",
+      url: api + route,
+      headers: { host: "127.0.0.1:5173", cookie, ...headers },
+      payload,
+    });
+    if (r.headers["set-cookie"]) cookie = r.headers["set-cookie"].split(";")[0];
+    assert.equal(r.headers["cache-control"], "no-store");
+    return r;
+  };
+}
+test("GGG public PKCE, scoped list, logout, session isolation and throttling", async (t) => {
+  let challenge = "",
+    blocked = false,
+    calls = 0;
+  const app = await createApp({
+    clientId: "local-test",
+    contact: "test@example.invalid",
+    http: async (url, init) => {
+      calls++;
+      if (url === "https://www.pathofexile.com/oauth/token") {
+        assert.equal(
+          createHash("sha256")
+            .update(init.body.get("code_verifier"))
+            .digest("base64url"),
+          challenge,
+        );
+        assert.equal(init.body.get("scope"), "account:characters");
+        assert.equal(init.body.has("client_secret"), false);
+        return Response.json({
+          access_token: "test-only",
+          expires_in: 100,
+          scope: "account:characters",
+        });
+      }
+      assert.equal(init.headers.Authorization, "Bearer test-only");
+      if (blocked)
+        return new Response(null, {
+          status: 429,
+          headers: { "Retry-After": "60" },
+        });
+      if (url.endsWith("/poe2"))
+        return Response.json({ characters: [{ ...profile, id: "excluded" }] });
+      assert.equal(
+        url,
+        "https://api.pathofexile.com/character/poe2/" +
+          encodeURIComponent(profile.name),
+      );
+      return Response.json({ character: detail });
+    },
+  });
+  t.after(() => app.close());
+  const send = client(app);
+  assert.equal(
+    (await send("login", undefined, { origin: "https://example.invalid" }))
+      .statusCode,
+    403,
+  );
+  const login = await send("login");
+  const query = new URL(login.headers.location).searchParams;
+  challenge = query.get("code_challenge");
+  assert.equal(query.get("code_challenge_method"), "S256");
+  assert.equal(
+    query.get("redirect_uri"),
+    "http://127.0.0.1:8080/api/v1/characters/callback",
+  );
+  const callback = "callback?code=example&state=" + query.get("state");
+  assert.equal((await send("callback?code=example&state=bad")).statusCode, 403);
+  const auth = await send(callback, undefined, {
+    "sec-fetch-site": "cross-site",
+  });
+  assert.equal(auth.statusCode, 302);
+  assert.equal((await send(callback)).statusCode, 403);
+  assert.deepEqual((await send("list")).json(), { characters: [profile] });
+  assert.equal((await client(app)("list")).statusCode, 401);
+  if (process.argv.includes("--local")) {
+    const r = await send("import", { source: "ggg", name: profile.name });
+    assert.equal(r.statusCode, 200, r.body);
+    assert.equal(r.json().build.character.name, profile.name);
+    assert.equal(r.json().build.equipment[0].slot, "Helmet");
+    assert.equal(r.json().build.skillGroups[0].skillId, skill.skillId);
+  }
+  blocked = true;
+  assert.equal((await send("list")).statusCode, 429);
+  const count = calls;
+  assert.equal((await send("list")).statusCode, 429);
+  assert.equal(calls, count);
+  await send("logout", {});
+  assert.equal((await send("list")).statusCode, 401);
+});
+test(
+  "PoB2 active sets, local GGG data and malformed imports",
+  { skip: !process.argv.includes("--local") },
+  async (t) => {
+    const app = await createApp({});
+    t.after(() => app.close());
+    const send = client(app);
+    const load = (text) => send("import", { source: "local", text });
+    assert.equal((await send("login")).statusCode, 503);
+    for (const text of [
+      "bad",
+      "<PathOfBuilding/>",
+      "{}",
+      "https://example.invalid",
+      "<PathOfBuilding2><!ENTITY x></PathOfBuilding2>",
+    ]) {
+      const res = await load(text);
+      assert.equal(res.statusCode, 400);
+      assert.deepEqual(res.json(), { error: "FORMAT" });
+    }
+    const xml =
+      '<PathOfBuilding2><Build className="Witch" level="80" ascendClassName="None"/><Tree activeSpec="2"><Spec nodes="95"/><Spec nodes="54447,44871" treeVersion="1_0"/></Tree><Skills activeSkillSet="2"><SkillSet id="1"/><SkillSet id="2"><Skill enabled="true"><Gem gemId="' +
+      skill.skillId +
+      '" level="10" count="3"/><Gem gemId="Metadata/Items/Gems/SkillGemRapidAttacksSupport" level="1"/></Skill></SkillSet></Skills><Items activeItemSet="1"><ItemSet id="1"/></Items><Notes>private-test-string</Notes></PathOfBuilding2>';
+    for (const text of [xml, deflateSync(xml).toString("base64url")]) {
+      const res = await load(text);
+      assert.equal(res.statusCode, 200, res.body);
+      assert.ok(!res.body.includes("private-test-string"));
+      const b = res.json().build;
+      assert.deepEqual(b.passiveNodeIds, [44871]);
+      assert.deepEqual(b.skillGroups, [
+        {
+          ...skill,
+          supports: ["Metadata/Items/Gems/SkillGemRapidAttacksSupport"],
+        },
+      ]);
+    }
+    const advanced = await load(
+      JSON.stringify({
+        ...detail,
+        class: "Infernalist",
+        passives: {
+          hashes: [44871],
+          specialisations: { set1: [44871, 4739] },
+          skill_overrides: { example: {} },
+        },
+      }),
+    );
+    assert.equal(advanced.json().baseClass, "Witch");
+    assert.equal(advanced.json().ascendancy, "Infernalist");
+    assert.ok(advanced.json().warnings.includes("SPECIAL"));
+    assert.deepEqual(advanced.json().build.passiveNodeIds, [44871, 4739]);
+    const result = await load(JSON.stringify({ character: detail }));
+    assert.equal(result.statusCode, 200, result.body);
+    assert.equal(result.json().source, "json");
+    const r = await app.inject({
+      method: "POST",
+      url: "/api/v1/calculations",
+      payload: result.json().build,
+    });
+    assert.equal(r.json().stats.EnergyShield, 10);
+    assert.equal(r.json().stats.Life, 1113);
+    assert.equal(r.json().totalDps, 9.05625);
+  },
+);
