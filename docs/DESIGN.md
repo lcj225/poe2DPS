@@ -1,15 +1,15 @@
-# poe2DPS 설계 v0.4
+# poe2DPS 설계 v0.5
 
-상태: 초안. 기술 검증 전이며 구현 코드는 포함하지 않는다.
+상태: 설계 초안. 실행 검증 미완료이며 구현 코드는 포함하지 않는다.
 
 ## 목적
 실제 PoE2 캐릭터의 패시브, 스킬 젬, 보조 젬, 장비를 가져와 조회 및 수정하고 스킬별 및 전체 DPS를 계산한다. 소환수부터 지원하고 전체 직업으로 확장한다.
 
 ## 기술 및 운영
-- 확정: 로컬 웹, Java, Spring Boot, React + TypeScript, JSON 파일 + 메모리 및 Repository 인터페이스, 한국어/영어, PoB2 우선 활용 및 필요한 계산 자체 구현.
-- 추천(미확정): Java 21, Gradle, Vite, Jackson, i18next, OpenAPI.
-- 개발 포트: UI 5173, API 8080 (제안). 배포 시 Spring Boot에서 정적 UI 제공. 기본 바인딩은 loopback.
-- 모듈러 모놀리스. PoB2 Lua 실행은 별도 프로세스 어댑터로 검증한다.
+- 확정: 로컬 웹, Node.js + TypeScript + Fastify, React + TypeScript, npm workspaces, JSON 파일 + 메모리 및 Repository 인터페이스, 한국어/영어, PoB2 우선 활용 및 필요한 계산 자체 구현.
+- 추천(미확정): Node.js 24 LTS, Vite, i18next, OpenAPI 및 공통 런타임 스키마 라이브러리.
+- 개발 포트: UI 5173, API 8080 (제안). 배포 시 Fastify에서 정적 UI 제공. 기본 바인딩은 loopback.
+- 모듈러 모놀리스. PoB2 Lua 실행은 Node.js child_process 기반 별도 프로세스 어댑터로 검증한다. LuaJIT 및 네이티브 의존성은 실제 실행 검증 후 확정한다.
 
 ## MVP 요구사항
 | ID | 기능 |
@@ -37,12 +37,13 @@
 | F-028 | 출처별 게임 데이터 수집 및 한영 ID 매핑 |
 
 ## 제외 및 향후 계획
-DB 도입(MySQL/MariaDB, JPA, Flyway 검토), 원본/가상 빌드 분리 관리, 변경 전후 비교, 사용자 지정 전투 조건, 세부 DPS 분류 및 가동률 모델, 패치별 데이터 및 엔진 버전 관리, 빌드 저장/불러오기, 다중 빌드 비교, 전체 직업 지원. 초기에는 편집 가능한 단일 작업 빌드만 메모리에 유지하며 새로고침/종료 시 유실 가능. 계산 조건은 엔진 기본값을 사용하고 결과에 표시한다. 기본 합산은 이론값이며 실제 전투 DPS를 보장하지 않는다. 미지원 계산은 0이 아닌 미지원으로 표시한다.
+DB 도입(MySQL/MariaDB 및 Node.js용 데이터 접근 계층 검토), 원본/가상 빌드 분리 관리, 변경 전후 비교, 사용자 지정 전투 조건, 세부 DPS 분류 및 가동률 모델, 패치별 데이터 및 엔진 버전 관리, 빌드 저장/불러오기, 다중 빌드 비교, 전체 직업 지원. 초기에는 편집 가능한 단일 작업 빌드만 메모리에 유지하며 새로고침/종료 시 유실 가능. 계산 조건은 엔진 기본값을 사용하고 결과에 표시한다. 기본 합산은 이론값이며 실제 전투 DPS를 보장하지 않는다. 미지원 계산은 0이 아닌 미지원으로 표시한다.
 
 ## 구조
 ```
-backend/    Spring Boot
+backend/    Node.js + TypeScript + Fastify
 frontend/   React TypeScript
+shared/     공통 TypeScript 모델, 타입 및 런타임 검증 스키마
 engine/     PoB2 실행 어댑터 및 자체 계산 확장
 data/       로컬 참조 JSON 및 허용된 이미지 리소스
 docs/       설계 및 검증 기록
@@ -52,6 +53,7 @@ Backend 모듈: character, importer, gamedata, build, calculation, localization.
 PoB2 원본은 별도 의존성으로 관리하고 라이선스 검증 후 배포한다.
 
 ## 데이터 모델 (초안)
+- frontend/backend 공통 모델과 API 계약은 shared 패키지에서 관리한다. 외부 JSON 및 엔진 응답은 런타임 스키마로 검증한다.
 - Character: accountIdentifier, characterIdentifier, realm, classId, ascendancyId, level
 - Build: character, passiveNodeIds, skillGroups, equipment
 - SkillGroup: skillId, level, quality, supports[], minionId, minionCount
@@ -63,7 +65,7 @@ PoB2 원본은 별도 의존성으로 관리하고 라이선스 검증 후 배�
 - 게임 데이터 내부 ID로 연결하며 표시 언어는 계산과 분리한다.
 
 ## 데이터 접근 설계
-- 초기에는 DB 연결, JDBC/JPA 및 마이그레이션 의존성을 사용하지 않는다.
+- 초기에는 DB 연결, ORM 및 마이그레이션 의존성을 사용하지 않는다.
 - GameDataRepository 인터페이스와 JsonGameDataRepository 구현체를 분리한다. 시작 시 JSON을 검증하고 메모리 인덱스에 적재한다. 누락/손상 데이터는 명시적 오류로 처리한다.
 - PoB2 원본 Lua 계산 데이터는 그대로 사용하며 UI 검색/표시에 필요한 데이터만 JSON으로 추출한다.
 - 향후 DB 구현체를 추가할 수 있도록 서비스는 저장 매체에 의존하지 않는다. DB 자동 fallback은 MVP에 포함하지 않는다.
@@ -120,7 +122,7 @@ PoB2 원본은 별도 의존성으로 관리하고 라이선스 검증 후 배�
 
 ## 기술 검증 및 개발 순서
 1. GGG API 인증, 카카오 계정 및 타인 공개 캐릭터 조회 범위 확인. 미지원 시 PoB2 빌드 가져오기 및 수동 입력 검토.
-2. PoB2 headless 실행, Lua 의존성, 라이선스 및 소환수 계산 결과 추출 검증. Java 프로세스 호출 및 JSON 반환 검증.
+2. PoB2 headless 실행, Lua 의존성, 라이선스 및 소환수 계산 결과 추출 검증. Node.js child_process 호출 및 JSON 반환 검증. stdout 응답과 stderr 로그 분리, 타임아웃 및 종료 코드 처리, 셸 없이 인자 전달 검증.
 3. 공식 트리 export 구조/이미지 사용 조건, 게임 파일 추출 및 한영 ID 매핑, PoB2 노드 ID 호환성 검증. 그래픽 렌더링 및 할당 규칙 PoC.
 4. 프로젝트 기본 구조 및 JSON Repository 구성.
 5. 캐릭터 가져오기 및 편집 UI(그래픽 트리 및 목록 동기화 포함).
@@ -138,3 +140,5 @@ PoB2 원본은 별도 의존성으로 관리하고 라이선스 검증 후 배�
 - v0.3: 상세 공격/소환수 능력치, 출처, 계산 유형, 적용 범위, 검색 및 조건 표시를 MVP에 추가.
 
 - v0.4: 데이터 출처 분리, 로컬 리소스 수집 설계 및 그래픽 패시브 트리 MVP 편입.
+
+- v0.5: 사용자 승인에 따라 Java/Spring Boot 대신 Node.js/TypeScript/Fastify 및 npm workspaces 채택. 공통 모델과 프로세스 연동 설계 추가.
