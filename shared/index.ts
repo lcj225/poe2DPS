@@ -203,6 +203,14 @@ export const originalResult = z
     ascendancyNodes: z.array(positive),
     spiritQuests: z.boolean(),
     rotationDps: z.number().positive().optional(),
+    gas: z
+      .object({
+        created: z.int().positive(),
+        hits: z.int().nonnegative(),
+        dps: z.number().nonnegative(),
+      })
+      .refine((g) => g.hits <= g.created)
+      .optional(),
     rotationFailed: z.boolean().optional(),
     spectres: z.array(z.object({ id, name: id, cost: z.number().positive() })),
     stats: z.record(z.string(), z.number()),

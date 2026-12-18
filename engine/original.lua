@@ -144,10 +144,14 @@ if #result.warnings==0 then result.totalDps=o.FullDPS end
 
 -- Separate from FullDPS. Measure action durations without PoB's cooldown
 -- speed cap, then schedule whole actions with the original cooldowns.
-local function measure(group,index,id)
+local function measure(group,index,id,part)
     local gem=group.gemList[1]
     gem.skillMinionSkill=index
     gem.skillMinionSkillCalcs=index
+    local lookup=gem.skillMinionSkillStatSetIndexLookup
+    if part then
+        gem.skillMinionSkillStatSetIndexLookup={SummonSkeletalSnipersPlayer={[index]=part}}
+    end
     local c=build.calcsTab.calcs
     local e=c.initEnv(build,"MAIN",{})
     local target
@@ -165,15 +169,26 @@ local function measure(group,index,id)
     end
     local ok=pcall(c.perform,e,true)
     c.offence=offence
+    gem.skillMinionSkillStatSetIndexLookup=lookup
     assert(ok and target.minion.mainSkill.activeEffect.grantedEffect.id==id)
     local t=target.minion.output
+    local effect=target.minion.mainSkill.activeEffect
+    if part then
+        assert(effect.statSet.index==part)
+        local label=effect.grantedEffect.statSets[part].label
+        assert(label==({"Impact","Gas Cloud","Explosion"})[part])
+        if part==2 then return assert(t.Duration) end
+        if part==3 then return assert(t.AverageDamage) end
+    end
     assert(t.Time>0 and t.AverageDamage>0 and (index==1 or t.Cooldown>0))
     return {name=target.minion.mainSkill.activeEffect.grantedEffect.name,
-        time=t.Time,cooldown=t.Cooldown or 0,damage=t.AverageDamage,uses=0,dps=0}
+        time=t.Time,cooldown=t.Cooldown or 0,damage=t.AverageDamage,uses=0,dps=0},
+        effect.grantedEffect.skillTypes[SkillType.Detonator] and t.DetonationTime
 end
 
 local function estimate()
     local total,found=0,false
+    local clouds,detonations={},{}
     for _,row in ipairs(result.groups) do
         local group=build.skillsTab.socketGroupList[row.index]
         local gem=group.gemList[1]
@@ -187,8 +202,17 @@ local function estimate()
             found=true
             local actions,ready={},{}
             local old,oldCalcs=gem.skillMinionSkill,gem.skillMinionSkillCalcs
+            local sniper=ids[2]=="GasShotSkeletonSniperMinion"
+            local delay,duration,damage
+            if sniper then
+                duration=measure(group,2,ids[2],2)
+                damage=measure(group,2,ids[2],3)
+                assert(duration>0 and damage>0)
+            end
             for i,id in ipairs(ids) do
-                actions[i]=measure(group,i,id)
+                local action,fuse=measure(group,i,id,sniper and i==2 and 1 or nil)
+                actions[i]=action
+                if not sniper and i==2 then delay=assert(fuse) end
                 ready[i]=0
             end
             gem.skillMinionSkill,gem.skillMinionSkillCalcs=old,oldCalcs
@@ -204,6 +228,13 @@ local function estimate()
                 if elapsed>300+1e-9 then break end
                 assert(step<30000)
                 action.uses=action.uses+1
+                if pick==2 then
+                    if sniper then
+                        table.insert(clouds,{start=elapsed,expiry=elapsed+duration,count=row.count,damage=damage})
+                    elseif elapsed+delay<=300 then
+                        table.insert(detonations,elapsed+delay)
+                    end
+                end
             end
             row.rotation=actions
             for _,a in ipairs(actions) do
@@ -215,6 +246,22 @@ local function estimate()
         end
     end
     if found then result.rotationDps=total end
+    -- All minions in one group act together. One blast can reach several
+    -- clouds, but each cloud is consumed by the first eligible blast.
+    if #clouds>0 and #detonations>0 then
+        table.sort(detonations)
+        table.sort(clouds,function(a,b) return a.start<b.start end)
+        local j,hits,created,extra=1,0,0,0
+        for _,cloud in ipairs(clouds) do
+            created=created+cloud.count
+            while detonations[j] and detonations[j]<cloud.start do j=j+1 end
+            if detonations[j] and detonations[j]<cloud.expiry then
+                hits=hits+cloud.count
+                extra=extra+cloud.damage*cloud.count
+            end
+        end
+        result.gas={created=created,hits=hits,dps=extra/300}
+    end
 end
 if #result.warnings==0 then
     local ok=pcall(estimate)

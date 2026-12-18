@@ -301,11 +301,31 @@ export function Original({ text, en }: { text: string; en: boolean }) {
         {!stale && result?.rotationDps && (
           <>
             <h3>{l("혼합 공격 추정치", "Mixed attack estimate")}</h3>
-            <output>{fmt(result.rotationDps)}</output> DPS
+            <output>
+              {fmt(result.rotationDps + (result.gas?.dps ?? 0))}
+            </output>{" "}
+            DPS
+            {result.gas && (
+              <p>
+                {l("기폭 전", "Without detonation")} {fmt(result.rotationDps)}{" "}
+                DPS
+                <br />
+                {l("가스 구름 폭발", "Gas cloud explosions")} +
+                {fmt(result.gas.dps)} DPS ({result.gas.hits}/
+                {result.gas.created})
+                <br />
+                <small>
+                  {l(
+                    "같은 위치에서 수류탄과 구름이 겹치고 각 구름 폭발이 모두 적중한다고 가정합니다. 투사체 이동 시간은 제외합니다.",
+                    "Assumes overlapping clouds and grenades with every cloud explosion hitting. Travel time excluded.",
+                  )}
+                </small>
+              </p>
+            )}
             <p>
               {l(
-                "300초 연속 공격 가정 · 폭발 → 기름 수류탄 순으로 우선 사용하고 저격수만 가스 화살 명령 사용. 대기 중 일반 공격. 별도 상태 이상 합계와 가스 구름 추가 폭발 제외. 실제 AI 빈도는 미확인입니다.",
-                "300s continuous attacks. Explosive before Oil, Gas Arrow commands for snipers only. Basic attacks fill gaps. Excludes separate ailment totals and additional gas cloud explosions. AI timing unverified.",
+                "300초 연속 공격 가정 · 폭발 → 기름 수류탄 순으로 우선 사용하고 저격수만 가스 화살 명령 사용. 대기 중 일반 공격. 별도 상태 이상 합계 제외. 실제 AI 빈도는 미확인입니다.",
+                "300s continuous attacks. Explosive before Oil, Gas Arrow commands for snipers only. Basic attacks fill gaps. Excludes separate ailment totals. AI timing unverified.",
               )}
             </p>
             {result.groups.map(

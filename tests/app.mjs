@@ -446,6 +446,20 @@ test(
     };
     const custom = (await send("original", settings)).json();
     checkRotation(custom, ["Basic Attack", "Explosive Grenade", "Oil Grenade"]);
+    assert.equal(custom.gas, undefined);
+    assert.equal(r.gas, undefined);
+    const sniper = text.match(/<Skill enabled=.*?<\/Skill>/)[0];
+    const combo = (
+      await send("original", {
+        ...settings,
+        counts: { 1: 1, 2: 2 },
+        text: spectre.replace("</SkillSet>", sniper + "</SkillSet>"),
+      })
+    ).json();
+    assert.deepEqual(combo.warnings, []);
+    assert.equal(combo.gas.created, combo.groups[1].rotation[1].uses * 2);
+    assert.ok(combo.gas.hits > 0 && combo.gas.hits <= combo.gas.created);
+    assert.ok(combo.gas.dps > 0);
     assert.equal(custom.groups[0].spirit, 64);
     assert.equal(custom.groups[0].baseCost, 32);
     assert.equal(custom.groups[0].count, 2);
