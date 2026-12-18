@@ -186,6 +186,11 @@ export const characterList = z.object({
 });
 
 export const originalRequest = z.strictObject({
+  enemyStates: z
+    .array(z.enum(["Shocked", "Ignited", "ArmourBroken", "FireExposure"]))
+    .max(4)
+    .default([]),
+  grenadeHits: z.int().min(1).max(3).default(1),
   spiritQuests: z.boolean().default(false),
   baseCosts: z
     .record(z.string().regex(/^[1-9]\d{0,2}$/), positive.max(999))
@@ -204,6 +209,8 @@ export const originalResult = z
     spiritQuests: z.boolean(),
     persistentTypes: z.int().nonnegative().optional(),
     undeadTypes: z.int().nonnegative().optional(),
+    magusSpells: z.array(z.string()).optional(),
+    fireExposureBase: z.number().nonnegative().optional(),
     commandFix: z.boolean().optional(),
     rotationDps: z.number().positive().optional(),
     gas: z
@@ -237,11 +244,14 @@ export const originalResult = z
               time: z.number().positive(),
               cooldown: z.number().nonnegative(),
               damage: z.number().positive(),
+              hits: z.int().positive().optional(),
+              projectiles: z.number().optional(),
               uses: z.int().nonnegative(),
               dps: z.number().nonnegative(),
             }),
           )
           .optional(),
+        limit: z.int().nonnegative().optional(),
         originalCount: z.int().nonnegative(),
         baseCost: positive.optional(),
         spectre: z.boolean().optional(),

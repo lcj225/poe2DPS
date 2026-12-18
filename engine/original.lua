@@ -20,14 +20,23 @@ if commandNode then
         end
     end
 end
+local conditions=request.enemyStates or {}
+for _,state in ipairs(conditions) do build.configTab.input["conditionEnemy"..state]=true end
 if request.spiritQuests then
     for _,q in ipairs(data.questRewards) do
         if q.useConfig and q.Stat and q.Stat:match("^%+%d+ to Spirit$") then
             build.configTab.input["quest"..q.Description..q.Area..q.Info]=true
         end
     end
+end
+if request.spiritQuests or #conditions>0 then
     build.configTab:BuildModList()
     build.configTab:UpdateControls()
+end
+-- This optional enemy scenario may already be covered by Frost Bomb.
+-- An explicit enemy scenario adds one source; PoB selects the strongest.
+if isValueInArray(conditions,"FireExposure") then
+    build.configTab.enemyModList:NewMod("FireExposure","BASE",30,"Assumed exposure")
 end
 local function refresh()
     build.buildFlag=true
@@ -115,10 +124,44 @@ for _,row in ipairs(result.groups) do
 end
 for id in pairs(choices) do assert(byIndex[id] and byIndex[id].spectre,"Invalid spectre group") end
 local o=refresh()
+-- A persistent buff can summon temporary, non-reviving undead. The
+-- Raging Spirits buff remains persistent for At your Command.
+local temporary=false
+for _,a in ipairs(build.calcsTab.mainEnv.player.activeSkillList) do
+    local id=a.activeEffect.grantedEffect.id
+    if id=="RagingSpiritsPlayer" and a.skillTypes[SkillType.CreatesUndeadMinion] then
+        temporary=true
+        local row=byGroup[a.socketGroup]
+        if row then
+            row.limit=a.skillModList:Sum("BASE",a.skillCfg,"ActiveRagingSpiritLimit")
+            if row.count>row.limit then warn("SPIRIT_LIMIT") end
+        end
+    elseif id=="DemonMagusPlayer" and a.socketGroup then
+        local linked,seen={},{}
+        for j,gem in ipairs(a.socketGroup.gemList) do
+            local skill=data.skills[gem.skillId]
+            if j>1 and gem.enabled~=false and gem.nameSpec and not seen[gem.nameSpec] and skill and skill.skillTypes and skill.skillTypes[SkillType.Spell] then
+                seen[gem.nameSpec]=true
+                table.insert(linked,gem.nameSpec)
+            end
+        end
+        if #linked>0 then result.magusSpells=linked end
+    end
+end
+if temporary then
+    build.configTab.modList:NewMod("Multiplier:PersistentUndeadMinionTypes","BASE",-1,"Temporary spirits")
+    o=refresh()
+end
 local types=build.calcsTab.mainEnv.modDB.multipliers
 result.persistentTypes=types.PersistentMinionTypes
-result.undeadTypes=types.PersistentUndeadMinionTypes
+result.undeadTypes=build.calcsTab.mainEnv.modDB:GetMultiplier("PersistentUndeadMinionTypes")
 result.commandFix=commandFix
+-- Report raw source strength separately from resistance after mitigation.
+local exposure=0
+for _,v in ipairs(build.calcsTab.mainEnv.enemyDB:Tabulate("BASE",nil,"FireExposure")) do
+    exposure=math.max(exposure,v.value)
+end
+result.fireExposureBase=exposure
 for _,key in ipairs({"Life","Mana","EnergyShield","Spirit","SpiritReserved","SpiritUnreserved","Str","Dex","Int","Armour","Evasion","FireResist","ColdResist","LightningResist","ChaosResist"}) do
     result.stats[key]=o[key]
 end
@@ -203,7 +246,7 @@ local function measure(group,index,id,part)
     end
     assert(t.Time>0 and t.AverageDamage>0 and (index==1 or t.Cooldown>0))
     return {name=target.minion.mainSkill.activeEffect.grantedEffect.name,
-        time=t.Time,cooldown=t.Cooldown or 0,damage=t.AverageDamage,uses=0,dps=0},
+        projectiles=t.ProjectileCount,time=t.Time,cooldown=t.Cooldown or 0,damage=t.AverageDamage,uses=0,dps=0},
         effect.grantedEffect.skillTypes[SkillType.Detonator] and t.DetonationTime
 end
 
@@ -251,15 +294,27 @@ local function estimate()
                 action.uses=action.uses+1
                 if pick==2 then
                     if sniper then
-                        table.insert(clouds,{start=elapsed,expiry=elapsed+duration,count=row.count,damage=damage})
+                        table.insert(clouds,{start=elapsed,expiry=elapsed+duration,count=1,damage=damage})
                     elseif elapsed+delay<=300 then
                         table.insert(detonations,elapsed+delay)
                     end
                 end
             end
             row.rotation=actions
-            for _,a in ipairs(actions) do
-                a.dps=a.damage*a.uses*row.count/300
+            -- One command selects one sniper. Model one command stream;
+            -- the other snipers continue firing basic attacks.
+            for i,a in ipairs(actions) do
+                if sniper then
+                    if i==1 then a.uses=a.uses+(row.count-1)*math.floor(300/a.time+1e-9) end
+                else
+                    a.uses=a.uses*row.count
+                end
+                local hits=1
+                if not sniper and i==2 then
+                    hits=math.min(request.grenadeHits or 1,math.floor(a.projectiles or 1))
+                    a.hits=hits
+                end
+                a.dps=a.damage*a.uses*hits/300
                 total=total+a.dps
             end
         else
@@ -267,7 +322,7 @@ local function estimate()
         end
     end
     if found then result.rotationDps=total end
-    -- All minions in one group act together. One blast can reach several
+    -- Guards in one group act together. One blast can reach several
     -- clouds, but each cloud is consumed by the first eligible blast.
     if #clouds>0 and #detonations>0 then
         table.sort(detonations)

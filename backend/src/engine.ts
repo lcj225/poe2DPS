@@ -10,6 +10,8 @@ export function invoke(
     | {
         original: string;
         counts: Record<string, number>;
+        enemyStates: string[];
+        grenadeHits: number;
         spiritQuests: boolean;
         baseCosts: Record<string, number>;
         spectres: Record<string, string>;

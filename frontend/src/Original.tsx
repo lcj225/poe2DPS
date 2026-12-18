@@ -16,11 +16,20 @@ export function Original({ text, en }: { text: string; en: boolean }) {
   const l = (ko: string, eng: string) => (en ? eng : ko);
   const [result, setResult] = useState<OriginalResult>();
   const [counts, setCounts] = useState<Record<number, number>>({});
+  const [enemyStates, setStates] = useState<string[]>([]);
+  const [grenadeHits, setHits] = useState(1);
   const [spiritQuests, quests] = useState(false);
   const [spectres, select] = useState<Record<number, string>>({});
   const [baseCosts, cost] = useState<Record<number, number>>({});
   const [applied, save] = useState("");
-  const options = JSON.stringify({ counts, spiritQuests, spectres, baseCosts });
+  const options = JSON.stringify({
+    enemyStates,
+    grenadeHits,
+    counts,
+    spiritQuests,
+    spectres,
+    baseCosts,
+  });
   const [auto, setAuto] = useState(true),
     [revision, retry] = useState(1);
   const [busy, setBusy] = useState(false),
@@ -52,6 +61,8 @@ export function Original({ text, en }: { text: string; en: boolean }) {
               body: JSON.stringify({
                 text,
                 counts,
+                enemyStates,
+                grenadeHits,
                 spiritQuests,
                 spectres,
                 baseCosts,
@@ -81,6 +92,10 @@ export function Original({ text, en }: { text: string; en: boolean }) {
     }
   }, [options, revision, auto, text]);
   const messages: Record<string, string> = {
+    SPIRIT_LIMIT: l(
+      "격노의 유령 수가 소환 한도를 초과합니다.",
+      "Raging Spirit count exceeds limit.",
+    ),
     SPIRIT: l(
       "정신력이 부족합니다. 소환수 수량을 줄이세요.",
       "Reduce counts to fit available Spirit.",
@@ -159,6 +174,74 @@ export function Original({ text, en }: { text: string; en: boolean }) {
       </section>
       <section>
         <h2>{l("소환수 수량", "Minion counts")}</h2>
+        <details>
+          <summary>
+            {l("전투 가정", "Combat assumptions")} · {grenadeHits}{" "}
+            {l("발 적중", "grenade hits")} · {enemyStates.length}{" "}
+            {l("상태 추가", "added states")}
+          </summary>
+          <label>
+            {l(
+              "폭발 수류탄 1회당 적중 수 (투사체 수로 제한)",
+              "Explosive hits per throw (capped by projectiles)",
+            )}
+            <select
+              value={grenadeHits}
+              disabled={busy}
+              onChange={(e) => {
+                setError(false);
+                setHits(Number(e.target.value));
+              }}
+            >
+              {[1, 2, 3].map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>
+          </label>
+          <p>
+            {l(
+              "원본 설정에 추가할 적 상태입니다. 유지율 100%를 가정하며 점화 지속 피해는 제외합니다.",
+              "Assume these additional enemy states throughout. Ignite damage over time excluded.",
+            )}
+          </p>
+          {Object.entries({
+            Shocked: "감전",
+            Ignited: "점화",
+            FireExposure: "화염 노출 (기본 −30%)",
+            ArmourBroken: "방어구 파괴",
+          }).map(([k, v]) => (
+            <label key={k}>
+              <input
+                type="checkbox"
+                disabled={busy}
+                checked={enemyStates.includes(k)}
+                onChange={(e) => {
+                  setError(false);
+                  setStates(
+                    e.target.checked
+                      ? [...enemyStates, k]
+                      : enemyStates.filter((s) => s !== k),
+                  );
+                }}
+              />
+              {l(v, k === "FireExposure" ? "Fire Exposure (base −30%)" : k)}
+            </label>
+          ))}
+        </details>
+        {!stale && result?.magusSpells && (
+          <p>
+            <b>{l("악마 신관 · 합산 제외", "Demon Magus · excluded")}</b>
+            <br />
+            {result.magusSpells.join(" · ")}
+            <br />
+            <small>
+              {l(
+                "서로 다른 주문당 피해 15% 증폭. 주문별 시전 빈도와 마나 유지 미확인.",
+                "15% more damage per distinct spell. Cast frequency and mana sustain unknown.",
+              )}
+            </small>
+          </p>
+        )}
         <p>
           {l(
             "0으로 설정하면 해당 그룹을 끕니다. 소환 한도와 실제 유지 수량을 확인하세요.",
@@ -171,14 +254,20 @@ export function Original({ text, en }: { text: string; en: boolean }) {
             setError(false);
             setCounts({
               ...counts,
-              [g.index]: Math.min(100, Math.max(0, Math.trunc(v))),
+              [g.index]: Math.min(g.limit ?? 100, Math.max(0, Math.trunc(v))),
             });
           };
           const label = l(names[g.name] ?? g.name, g.name);
           return (
             <div className="summon" key={g.index}>
               <div>
-                <b>{label}</b>{" "}
+                <b>{label}</b>
+                {g.limit !== undefined && (
+                  <small>
+                    {" "}
+                    · {l("유지 수량 / 최대", "Active count / max")} {g.limit}
+                  </small>
+                )}{" "}
                 {n !== g.originalCount && (
                   <small>
                     ({l("원본", "initial")} {g.originalCount})
@@ -202,7 +291,7 @@ export function Original({ text, en }: { text: string; en: boolean }) {
                 <input
                   type="number"
                   min="0"
-                  max="100"
+                  max={g.limit ?? 100}
                   aria-label={label}
                   value={n}
                   disabled={busy}
@@ -210,7 +299,7 @@ export function Original({ text, en }: { text: string; en: boolean }) {
                   onChange={(e) => update(+e.target.value)}
                 />
                 <button
-                  disabled={busy || n >= 100}
+                  disabled={busy || n >= (g.limit ?? 100)}
                   onClick={() => update(n + 1)}
                 >
                   +
@@ -301,7 +390,16 @@ export function Original({ text, en }: { text: string; en: boolean }) {
         {!stale && result?.persistentTypes !== undefined && (
           <p>
             {l("지속 소환수 종류", "Persistent types")} {result.persistentTypes}{" "}
-            · {l("언데드 종류", "Undead types")} {result.undeadTypes ?? "—"}
+            · {l("결집 대상 종류", "Reviving undead types")}{" "}
+            {result.undeadTypes ?? "—"}
+            {result.fireExposureBase ? (
+              <>
+                <br />
+                {l("최대 화염 노출 기본값", "Strongest base Fire Exposure")} −
+                {fmt(result.fireExposureBase)}% ·{" "}
+                {l("중복 합산 제외", "non-stacking")}
+              </>
+            ) : null}
             {result.commandFix && (
               <>
                 <br />
@@ -341,8 +439,8 @@ export function Original({ text, en }: { text: string; en: boolean }) {
             )}
             <p>
               {l(
-                "300초 연속 공격 가정 · 폭발 → 기름 수류탄 순으로 우선 사용하고 저격수만 가스 화살 명령 사용. 대기 중 일반 공격. 별도 상태 이상 합계 제외. 실제 AI 빈도는 미확인입니다.",
-                "300s continuous attacks. Explosive before Oil, Gas Arrow commands for snipers only. Basic attacks fill gaps. Excludes separate ailment totals. AI timing unverified.",
+                "300초 연속 공격 가정 · 폭발 → 기름 수류탄 순으로 우선 사용하고 명령 1회에 저격수 1마리만 가스 화살 사용. 나머지는 일반 공격. 별도 상태 이상 합계 제외. 실제 AI 빈도는 미확인입니다.",
+                "300s continuous attacks. Explosive before Oil, One sniper per Gas Arrow command. Basic attacks fill gaps. Excludes separate ailment totals. AI timing unverified.",
               )}
             </p>
             {result.groups.map(
@@ -356,9 +454,15 @@ export function Original({ text, en }: { text: string; en: boolean }) {
                     {g.rotation.map((a) => (
                       <p key={a.name}>
                         {attackNames[a.name] ?? a.name} · {fmt(a.dps)} DPS
+                        {a.hits && (
+                          <>
+                            {" "}
+                            · {l("적중", "Hits")} {a.hits}/{a.projectiles ?? 1}
+                          </>
+                        )}
                         <br />
                         <small>
-                          {l("개체당 횟수", "Uses each")} {a.uses} ·{" "}
+                          {l("그룹 횟수", "Group uses")} {a.uses} ·{" "}
                           {l("행동 시간", "Action")} {fmt(a.time)}s ·{" "}
                           {l("재사용", "Cooldown")} {fmt(a.cooldown)}s
                         </small>
@@ -419,6 +523,8 @@ export function Original({ text, en }: { text: string; en: boolean }) {
             setError(false);
             setCounts({});
             quests(false);
+            setStates([]);
+            setHits(1);
             select({});
             cost({});
           }}

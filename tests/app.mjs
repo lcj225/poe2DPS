@@ -423,10 +423,13 @@ test(
       for (const a of group.rotation) {
         assert.ok(a.uses > 0);
         seconds += a.time * a.uses;
-        assert.ok((a.uses - 1) * a.cooldown + a.time <= 300.000001);
-        total += (a.damage * a.uses * group.count) / 300;
+        assert.ok(
+          (Math.ceil(a.uses / group.count) - 1) * a.cooldown + a.time <=
+            300.000001,
+        );
+        total += (a.damage * a.uses) / 300;
       }
-      assert.ok(seconds <= 300.000001);
+      assert.ok(seconds <= 300.000001 * group.count);
       assert.ok(Math.abs(total - result.rotationDps) < 1e-6);
     }
     checkRotation(r, ["Basic Attack", "Gas Arrow"]);
@@ -474,7 +477,7 @@ test(
       })
     ).json();
     assert.deepEqual(combo.warnings, []);
-    assert.equal(combo.gas.created, combo.groups[1].rotation[1].uses * 2);
+    assert.equal(combo.gas.created, combo.groups[1].rotation[1].uses);
     assert.ok(combo.gas.hits > 0 && combo.gas.hits <= combo.gas.created);
     assert.ok(combo.gas.dps > 0);
     const single = (
@@ -485,9 +488,46 @@ test(
       })
     ).json();
     assert.ok(single.gas.hits > 1);
-    assert.equal(combo.gas.created, 2 * single.gas.created);
+    assert.equal(combo.gas.created, single.gas.created);
     assert.equal(combo.gas.hits, single.gas.hits);
     assert.equal(combo.gas.dps, single.gas.dps);
+    assert.ok(
+      combo.groups[1].rotation[0].uses > single.groups[1].rotation[0].uses,
+    );
+    assert.equal(
+      (await send("original", { ...settings, grenadeHits: 4 })).json().error,
+      "FORMAT",
+    );
+    const capped = (
+      await send("original", { ...settings, grenadeHits: 3 })
+    ).json();
+    assert.equal(capped.groups[0].rotation[1].hits, 1);
+    assert.equal(capped.rotationDps, custom.rotationDps);
+    const shocked = (
+      await send("original", { ...settings, enemyStates: ["Shocked"] })
+    ).json();
+    assert.ok(shocked.rotationDps > custom.rotationDps);
+    const exposed = (
+      await send("original", { ...settings, enemyStates: ["FireExposure"] })
+    ).json();
+    assert.equal(exposed.fireExposureBase, 30);
+    assert.ok(exposed.rotationDps > custom.rotationDps);
+    const spirits = text
+      .replace(
+        "Metadata/Items/Gems/SkillGemSkeletalSniper",
+        "Metadata/Items/Gem/SkillGemRagingSpirits",
+      )
+      .replace("SummonSkeletalSnipersPlayer", "RagingSpiritsPlayer")
+      .replace("RaisedSkeletonSniper", "SummonedRagingSpirit")
+      .replace("SkeletalSniper", "RagingSpirits")
+      .replace("Skeletal Sniper", "Raging Spirits");
+    const tooMany = (
+      await send("original", { text: spirits, counts: { 1: 11 } })
+    ).json();
+    assert.equal(tooMany.undeadTypes, 0);
+    assert.equal(tooMany.groups[0].limit, 10);
+    assert.ok(tooMany.warnings.includes("SPIRIT_LIMIT"));
+    assert.equal(tooMany.totalDps, null);
     assert.equal(custom.groups[0].spirit, 64);
     assert.equal(custom.groups[0].baseCost, 32);
     assert.equal(custom.groups[0].count, 2);
