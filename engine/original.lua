@@ -251,13 +251,18 @@ local function estimate()
     if #clouds>0 and #detonations>0 then
         table.sort(detonations)
         table.sort(clouds,function(a,b) return a.start<b.start end)
+        -- 1.0.0: simultaneous overlapping explosions hit one target once.
         local j,hits,created,extra=1,0,0,0
+        local last
         for _,cloud in ipairs(clouds) do
             created=created+cloud.count
             while detonations[j] and detonations[j]<cloud.start do j=j+1 end
             if detonations[j] and detonations[j]<cloud.expiry then
-                hits=hits+cloud.count
-                extra=extra+cloud.damage*cloud.count
+                if not last or detonations[j]-last>1e-9 then
+                    last=detonations[j]
+                    hits=hits+1
+                    extra=extra+cloud.damage
+                end
             end
         end
         result.gas={created=created,hits=hits,dps=extra/300}

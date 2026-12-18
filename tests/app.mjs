@@ -460,6 +460,17 @@ test(
     assert.equal(combo.gas.created, combo.groups[1].rotation[1].uses * 2);
     assert.ok(combo.gas.hits > 0 && combo.gas.hits <= combo.gas.created);
     assert.ok(combo.gas.dps > 0);
+    const single = (
+      await send("original", {
+        ...settings,
+        counts: { 1: 1, 2: 1 },
+        text: spectre.replace("</SkillSet>", sniper + "</SkillSet>"),
+      })
+    ).json();
+    assert.ok(single.gas.hits > 1);
+    assert.equal(combo.gas.created, 2 * single.gas.created);
+    assert.equal(combo.gas.hits, single.gas.hits);
+    assert.equal(combo.gas.dps, single.gas.dps);
     assert.equal(custom.groups[0].spirit, 64);
     assert.equal(custom.groups[0].baseCost, 32);
     assert.equal(custom.groups[0].count, 2);

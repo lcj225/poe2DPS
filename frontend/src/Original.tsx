@@ -316,8 +316,8 @@ export function Original({ text, en }: { text: string; en: boolean }) {
                 <br />
                 <small>
                   {l(
-                    "같은 위치에서 수류탄과 구름이 겹치고 각 구름 폭발이 모두 적중한다고 가정합니다. 투사체 이동 시간은 제외합니다.",
-                    "Assumes overlapping clouds and grenades with every cloud explosion hitting. Travel time excluded.",
+                    "적중 횟수 / 생성된 구름 수. 같은 위치에서 동시에 터진 구름은 한 적에게 한 번만 적중합니다. 투사체 이동 시간은 제외합니다.",
+                    "Hits / clouds created. Simultaneous overlapping clouds hit a single target once. Travel time excluded.",
                   )}
                 </small>
               </p>
