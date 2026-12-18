@@ -202,6 +202,8 @@ export const originalResult = z
     weaponSet: positive,
     ascendancyNodes: z.array(positive),
     spiritQuests: z.boolean(),
+    rotationDps: z.number().positive().optional(),
+    rotationFailed: z.boolean().optional(),
     spectres: z.array(z.object({ id, name: id, cost: z.number().positive() })),
     stats: z.record(z.string(), z.number()),
     totalDps: z.number().positive().nullable(),
@@ -217,6 +219,18 @@ export const originalResult = z
         contribution: z.number().positive().optional(),
         extra: z.number().nonnegative(),
         unresolved: z.boolean(),
+        rotation: z
+          .array(
+            z.object({
+              name: id,
+              time: z.number().positive(),
+              cooldown: z.number().nonnegative(),
+              damage: z.number().positive(),
+              uses: z.int().nonnegative(),
+              dps: z.number().nonnegative(),
+            }),
+          )
+          .optional(),
         originalCount: z.int().nonnegative(),
         baseCost: positive.optional(),
         spectre: z.boolean().optional(),

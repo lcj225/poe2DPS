@@ -81,6 +81,10 @@ for i,g in ipairs(build.skillsTab.socketGroupList) do
         table.insert(result.groups,row)
         byGroup[g]=row
         byIndex[tostring(i)]=row
+        if (gem.gemId or ""):find("SkillGemSkeletal") then
+            gem.skillMinionSkill=1
+            gem.skillMinionSkillCalcs=1
+        end
         gem.count=math.max(1,count)
         g.enabled=count>0
         if g.enabled then gem.enabled=true end
@@ -136,4 +140,87 @@ end
 if not o.FullDPS or o.FullDPS<=0 then warn("EMPTY")
 elseif math.abs(o.FullDPS-sum)>o.FullDPS*1e-8 then warn("AMBIGUOUS") end
 if #result.warnings==0 then result.totalDps=o.FullDPS end
+
+
+-- Separate from FullDPS. Measure action durations without PoB's cooldown
+-- speed cap, then schedule whole actions with the original cooldowns.
+local function measure(group,index,id)
+    local gem=group.gemList[1]
+    gem.skillMinionSkill=index
+    gem.skillMinionSkillCalcs=index
+    local c=build.calcsTab.calcs
+    local e=c.initEnv(build,"MAIN",{})
+    local target
+    for _,a in ipairs(e.player.activeSkillList) do
+        if a.socketGroup==group and a.minion then target=a end
+    end
+    assert(target)
+    e.player.mainSkill=target
+    local offence=c.offence
+    c.offence=function(ctx,actor,skill)
+        if actor==ctx.minion then
+            skill.skillModList:NewMod("CooldownDoesNotLimitSkillSpeed","FLAG",true,"Rotation")
+        end
+        return offence(ctx,actor,skill)
+    end
+    local ok=pcall(c.perform,e,true)
+    c.offence=offence
+    assert(ok and target.minion.mainSkill.activeEffect.grantedEffect.id==id)
+    local t=target.minion.output
+    assert(t.Time>0 and t.AverageDamage>0 and (index==1 or t.Cooldown>0))
+    return {name=target.minion.mainSkill.activeEffect.grantedEffect.name,
+        time=t.Time,cooldown=t.Cooldown or 0,damage=t.AverageDamage,uses=0,dps=0}
+end
+
+local function estimate()
+    local total,found=0,false
+    for _,row in ipairs(result.groups) do
+        local group=build.skillsTab.socketGroupList[row.index]
+        local gem=group.gemList[1]
+        local ids
+        if gem.gemId=="Metadata/Items/Gems/SkillGemSkeletalSniper" then
+            ids={"MinionMeleeBow","GasShotSkeletonSniperMinion"}
+        elseif row.selected=="Metadata/Monsters/VaalMonsters/Living/VaalGuardMortarLiving" then
+            ids={"MeleeAtAnimationSpeed","MMSVaalGuardGrenade","MMSVaalGuardOilTrap"}
+        end
+        if ids and row.count>0 then
+            found=true
+            local actions,ready={},{}
+            local old,oldCalcs=gem.skillMinionSkill,gem.skillMinionSkillCalcs
+            for i,id in ipairs(ids) do
+                actions[i]=measure(group,i,id)
+                ready[i]=0
+            end
+            gem.skillMinionSkill,gem.skillMinionSkillCalcs=old,oldCalcs
+            local elapsed=0
+            for step=1,30000 do
+                local pick=1
+                for i=2,#actions do
+                    if ready[i]<=elapsed+1e-9 then pick=i;break end
+                end
+                local action=actions[pick]
+                ready[pick]=elapsed+action.cooldown
+                elapsed=elapsed+action.time
+                if elapsed>300+1e-9 then break end
+                assert(step<30000)
+                action.uses=action.uses+1
+            end
+            row.rotation=actions
+            for _,a in ipairs(actions) do
+                a.dps=a.damage*a.uses*row.count/300
+                total=total+a.dps
+            end
+        else
+            total=total+(row.dps or 0)*row.count
+        end
+    end
+    if found then result.rotationDps=total end
+end
+if #result.warnings==0 then
+    local ok=pcall(estimate)
+    if not ok then
+        result.rotationFailed=true
+        for _,row in ipairs(result.groups) do row.rotation=nil end
+    end
+end
 return result

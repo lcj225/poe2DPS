@@ -412,6 +412,24 @@ test(
     assert.equal(r.ascendancy, "Infernalist");
     assert.deepEqual(r.ascendancyNodes, [39470]);
     assert.equal(r.totalDps, 29.925);
+    function checkRotation(result, names) {
+      const group = result.groups[0];
+      assert.deepEqual(
+        group.rotation.map((a) => a.name),
+        names,
+      );
+      let seconds = 0,
+        total = 0;
+      for (const a of group.rotation) {
+        assert.ok(a.uses > 0);
+        seconds += a.time * a.uses;
+        assert.ok((a.uses - 1) * a.cooldown + a.time <= 300.000001);
+        total += (a.damage * a.uses * group.count) / 300;
+      }
+      assert.ok(seconds <= 300.000001);
+      assert.ok(Math.abs(total - result.rotationDps) < 1e-6);
+    }
+    checkRotation(r, ["Basic Attack", "Gas Arrow"]);
     const spectre = text
       .replaceAll("SkeletalSniper", "SummonSpectre")
       .replaceAll("Skeletal Sniper", "Summon Spectre")
@@ -427,6 +445,7 @@ test(
       spiritQuests: true,
     };
     const custom = (await send("original", settings)).json();
+    checkRotation(custom, ["Basic Attack", "Explosive Grenade", "Oil Grenade"]);
     assert.equal(custom.groups[0].spirit, 64);
     assert.equal(custom.groups[0].baseCost, 32);
     assert.equal(custom.groups[0].count, 2);
@@ -437,6 +456,7 @@ test(
     assert.equal(r.stats.SpiritReserved, 99);
     const over = await run({ 1: 4 });
     assert.equal(over.totalDps, null);
+    assert.equal(over.rotationDps, undefined);
     assert.ok(over.warnings.includes("SPIRIT"));
     const unresolved = (
       await send("original", {

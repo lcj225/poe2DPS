@@ -25,6 +25,12 @@ export function Original({ text, en }: { text: string; en: boolean }) {
     [revision, retry] = useState(1);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(false);
+  const attackNames: Record<string, string> = {
+    "Basic Attack": l("일반 공격", "Basic Attack"),
+    "Gas Arrow": l("가스 화살 · 명령", "Gas Arrow · command"),
+    "Explosive Grenade": l("폭발 수류탄", "Explosive Grenade"),
+    "Oil Grenade": l("기름 수류탄", "Oil Grenade"),
+  };
   const fmt = (v?: number | null) =>
     v == null
       ? "—"
@@ -292,6 +298,45 @@ export function Original({ text, en }: { text: string; en: boolean }) {
       </section>
       <section>
         <h2>{l("소환수 합계", "Minion total")}</h2>
+        {!stale && result?.rotationDps && (
+          <>
+            <h3>{l("혼합 공격 추정치", "Mixed attack estimate")}</h3>
+            <output>{fmt(result.rotationDps)}</output> DPS
+            <p>
+              {l(
+                "300초 연속 공격 가정 · 폭발 → 기름 수류탄 순으로 우선 사용하고 저격수만 가스 화살 명령 사용. 대기 중 일반 공격. 별도 상태 이상 합계와 가스 구름 추가 폭발 제외. 실제 AI 빈도는 미확인입니다.",
+                "300s continuous attacks. Explosive before Oil, Gas Arrow commands for snipers only. Basic attacks fill gaps. Excludes separate ailment totals and additional gas cloud explosions. AI timing unverified.",
+              )}
+            </p>
+            {result.groups.map(
+              (g) =>
+                g.rotation && (
+                  <details key={g.index} open>
+                    <summary>
+                      {g.name} × {g.count} ·{" "}
+                      {fmt(g.rotation.reduce((s, a) => s + a.dps, 0))} DPS
+                    </summary>
+                    {g.rotation.map((a) => (
+                      <p key={a.name}>
+                        {attackNames[a.name] ?? a.name} · {fmt(a.dps)} DPS
+                        <br />
+                        <small>
+                          {l("개체당 횟수", "Uses each")} {a.uses} ·{" "}
+                          {l("행동 시간", "Action")} {fmt(a.time)}s ·{" "}
+                          {l("재사용", "Cooldown")} {fmt(a.cooldown)}s
+                        </small>
+                      </p>
+                    ))}
+                  </details>
+                ),
+            )}
+            <hr />
+          </>
+        )}
+        {!stale && result?.rotationFailed && (
+          <mark>{l("혼합 공격 계산 보류", "Mixed estimate unavailable")}</mark>
+        )}
+        <h3>{l("PoB2 단일 공격 기준", "PoB2 single attack baseline")}</h3>
         <output>{stale ? "—" : fmt(result?.totalDps)}</output> DPS
         <p role="status">
           {busy || (!result && !error)
