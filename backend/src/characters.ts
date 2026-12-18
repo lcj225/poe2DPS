@@ -254,13 +254,13 @@ export function registerCharacters(
       api.get("/list", async (req) => characterList.parse(await get(req)));
       api.post("/original", { bodyLimit: 6_000_000 }, async (req) => {
         if (loading) throw new Failure(429, "BUSY");
-        const { text, counts } = originalRequest.parse(req.body);
+        const { text, ...options } = originalRequest.parse(req.body);
         const source = localSource(text);
         if (!source.xml) throw new Failure(400, "FORMAT");
         loading = true;
         try {
           return originalResult.parse(
-            await invoke({ original: source.xml, counts }),
+            await invoke({ original: source.xml, ...options }),
           );
         } catch {
           throw new Failure(502, "ENGINE");

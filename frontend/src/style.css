@@ -184,3 +184,13 @@ aside {
 .original output {
   font-variant-numeric: tabular-nums;
 }
+.spectre {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.spectre select {
+  width: 100%;
+}

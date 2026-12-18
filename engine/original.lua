@@ -3,6 +3,15 @@
 local request = ...
 local json = require("dkjson")
 loadBuildFromXML(request.original, "Local")
+if request.spiritQuests then
+    for _,q in ipairs(data.questRewards) do
+        if q.useConfig and q.Stat and q.Stat:match("^%+%d+ to Spirit$") then
+            build.configTab.input["quest"..q.Description..q.Area..q.Info]=true
+        end
+    end
+    build.configTab:BuildModList()
+    build.configTab:UpdateControls()
+end
 local function refresh()
     build.buildFlag=true
     runCallback("OnFrame")
@@ -27,6 +36,11 @@ for _,a in ipairs(env.player.activeSkillList) do
     if a.minion and a.socketGroup then active[a.socketGroup]=true end
 end
 local byGroup,byIndex={},{}
+local choices=request.spectres or {}
+local costs=request.baseCosts or {}
+local appliedCosts={}
+result.spectres={}
+result.spiritQuests=request.spiritQuests or false
 for i,g in ipairs(build.skillsTab.socketGroupList) do
     g.includeInFullDPS=false
     local gem=g.gemList[1]
@@ -34,6 +48,36 @@ for i,g in ipairs(build.skillsTab.socketGroupList) do
         local original=g.enabled and gem.enabled~=false and (gem.count or 1) or 0
         local count=request.counts[tostring(i)] or original
         local row={index=i,name=gem.nameSpec or gem.skillMinion,count=count,originalCount=original,extra=0,unresolved=false}
+        if gem.gemId=="Metadata/Items/Gems/SkillGemSummonSpectre" then
+            row.spectre=true
+            if #result.spectres==0 then
+                for id,m in pairs(data.spectres) do
+                    if m.spectreReservation and m.spectreReservation>0 then
+                        table.insert(result.spectres,{id=id,name=m.name,cost=m.spectreReservation})
+                    end
+                end
+                table.sort(result.spectres,function(a,b) return a.name<b.name or (a.name==b.name and a.id<b.id) end)
+            end
+            local selected=choices[tostring(i)]
+            if selected then
+                assert(data.spectres[selected] and data.spectres[selected].spectreReservation,"Unknown spectre")
+                if not isValueInArray(build.spectreList,selected) then table.insert(build.spectreList,selected) end
+                gem.skillMinion=selected
+                gem.skillMinionCalcs=selected
+                gem.skillMinionSkill=1
+                gem.skillMinionSkillCalcs=1
+                row.override=selected
+            end
+            row.selected=gem.skillMinion
+            row.baseCost=costs[tostring(i)]
+            if row.baseCost then
+                local m=assert(data.spectres[row.selected],"Select a spectre first")
+                assert(not appliedCosts[row.selected] or appliedCosts[row.selected]==row.baseCost,"Conflicting base costs")
+                appliedCosts[row.selected]=row.baseCost
+                -- This Lua process serves one request. PoB2 applies efficiency and rounds per minion.
+                m.spectreReservation=row.baseCost
+            end
+        end
         table.insert(result.groups,row)
         byGroup[g]=row
         byIndex[tostring(i)]=row
@@ -44,6 +88,11 @@ for i,g in ipairs(build.skillsTab.socketGroupList) do
     end
 end
 for id in pairs(request.counts) do assert(byIndex[id],"Invalid minion index") end
+for id in pairs(costs) do assert(byIndex[id] and byIndex[id].spectre,"Invalid cost group") end
+for _,row in ipairs(result.groups) do
+    if row.selected and appliedCosts[row.selected] then row.baseCost=appliedCosts[row.selected] end
+end
+for id in pairs(choices) do assert(byIndex[id] and byIndex[id].spectre,"Invalid spectre group") end
 local o=refresh()
 for _,key in ipairs({"Life","Mana","EnergyShield","Spirit","SpiritReserved","SpiritUnreserved","Str","Dex","Int","Armour","Evasion","FireResist","ColdResist","LightningResist","ChaosResist"}) do
     result.stats[key]=o[key]

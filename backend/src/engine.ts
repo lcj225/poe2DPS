@@ -7,7 +7,13 @@ export function invoke(
     | { catalog: true }
     | { api: unknown }
     | { xml: string }
-    | { original: string; counts: Record<string, number> },
+    | {
+        original: string;
+        counts: Record<string, number>;
+        spiritQuests: boolean;
+        baseCosts: Record<string, number>;
+        spectres: Record<string, string>;
+      },
 ): Promise<unknown> {
   return new Promise((accept, reject) => {
     const child = execFile(

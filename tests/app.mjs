@@ -412,6 +412,28 @@ test(
     assert.equal(r.ascendancy, "Infernalist");
     assert.deepEqual(r.ascendancyNodes, [39470]);
     assert.equal(r.totalDps, 29.925);
+    const spectre = text
+      .replaceAll("SkeletalSniper", "SummonSpectre")
+      .replaceAll("Skeletal Sniper", "Summon Spectre")
+      .replace("SummonSummonSpectresPlayer", "SummonSpectrePlayer")
+      .replace('skillMinion="RaisedSkeletonSniper"', "");
+    const settings = {
+      text: spectre,
+      counts: { 1: 2 },
+      spectres: {
+        1: "Metadata/Monsters/VaalMonsters/Living/VaalGuardMortarLiving",
+      },
+      baseCosts: { 1: 32 },
+      spiritQuests: true,
+    };
+    const custom = (await send("original", settings)).json();
+    assert.equal(custom.groups[0].spirit, 64);
+    assert.equal(custom.groups[0].baseCost, 32);
+    assert.equal(custom.groups[0].count, 2);
+    const normal = (
+      await send("original", { ...settings, baseCosts: {} })
+    ).json();
+    assert.equal(normal.groups[0].spirit, 100);
     assert.equal(r.stats.SpiritReserved, 99);
     const over = await run({ 1: 4 });
     assert.equal(over.totalDps, null);

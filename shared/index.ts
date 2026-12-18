@@ -186,6 +186,11 @@ export const characterList = z.object({
 });
 
 export const originalRequest = z.strictObject({
+  spiritQuests: z.boolean().default(false),
+  baseCosts: z
+    .record(z.string().regex(/^[1-9]\d{0,2}$/), positive.max(999))
+    .default({}),
+  spectres: z.record(z.string().regex(/^[1-9]\d{0,2}$/), id).default({}),
   text: z.string().trim().min(1).max(4_000_000),
   counts: z.record(z.string().regex(/^[1-9]\d{0,2}$/), z.int().min(0).max(100)),
 });
@@ -196,6 +201,8 @@ export const originalResult = z
     level: positive,
     weaponSet: positive,
     ascendancyNodes: z.array(positive),
+    spiritQuests: z.boolean(),
+    spectres: z.array(z.object({ id, name: id, cost: z.number().positive() })),
     stats: z.record(z.string(), z.number()),
     totalDps: z.number().positive().nullable(),
     warnings: z.array(id),
@@ -211,6 +218,10 @@ export const originalResult = z
         extra: z.number().nonnegative(),
         unresolved: z.boolean(),
         originalCount: z.int().nonnegative(),
+        baseCost: positive.optional(),
+        spectre: z.boolean().optional(),
+        override: id.optional(),
+        selected: z.string().optional(),
       }),
     ),
   })

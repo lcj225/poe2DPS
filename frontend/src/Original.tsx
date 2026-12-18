@@ -16,6 +16,11 @@ export function Original({ text, en }: { text: string; en: boolean }) {
   const l = (ko: string, eng: string) => (en ? eng : ko);
   const [result, setResult] = useState<OriginalResult>();
   const [counts, setCounts] = useState<Record<number, number>>({});
+  const [spiritQuests, quests] = useState(false);
+  const [spectres, select] = useState<Record<number, string>>({});
+  const [baseCosts, cost] = useState<Record<number, number>>({});
+  const [applied, save] = useState("");
+  const options = JSON.stringify({ counts, spiritQuests, spectres, baseCosts });
   const [auto, setAuto] = useState(true),
     [revision, retry] = useState(1);
   const [busy, setBusy] = useState(false),
@@ -24,9 +29,7 @@ export function Original({ text, en }: { text: string; en: boolean }) {
     v == null
       ? "—"
       : v.toLocaleString(en ? "en-US" : "ko-KR", { maximumFractionDigits: 2 });
-  const changed = result?.groups.some(
-    (g) => (counts[g.index] ?? g.originalCount) !== g.count,
-  );
+  const changed = !!result && applied !== options;
   const stale = !!changed || error;
   useEffect(() => {
     let ignore = false;
@@ -40,11 +43,20 @@ export function Original({ text, en }: { text: string; en: boolean }) {
             const response = await fetch("/api/v1/characters/original", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ text, counts }),
+              body: JSON.stringify({
+                text,
+                counts,
+                spiritQuests,
+                spectres,
+                baseCosts,
+              }),
             });
             if (!response.ok) throw Error();
             const r = originalResult.parse(await response.json());
-            if (!ignore) setResult(r);
+            if (!ignore) {
+              setResult(r);
+              save(options);
+            }
           } catch {
             if (!ignore) setError(true);
           } finally {
@@ -61,7 +73,7 @@ export function Original({ text, en }: { text: string; en: boolean }) {
         clearTimeout(timer);
       };
     }
-  }, [counts, revision, auto, text]);
+  }, [options, revision, auto, text]);
   const messages: Record<string, string> = {
     SPIRIT: l(
       "정신력이 부족합니다. 소환수 수량을 줄이세요.",
@@ -94,6 +106,18 @@ export function Original({ text, en }: { text: string; en: boolean }) {
             <p>
               {l("무기 세트", "Weapon set")} {result.weaponSet}
             </p>
+            <label>
+              <input
+                type="checkbox"
+                disabled={busy}
+                checked={spiritQuests}
+                onChange={(e) => {
+                  setError(false);
+                  quests(e.target.checked);
+                }}
+              />
+              {l("정신력 퀘스트 보상 모두 적용", "All Spirit quest rewards")}
+            </label>
             <details>
               <summary>
                 {l("전직 패시브", "Ascendancy nodes")} ·{" "}
@@ -186,6 +210,75 @@ export function Original({ text, en }: { text: string; en: boolean }) {
                   +
                 </button>
               </div>
+              {g.spectre && (
+                <div className="spectre">
+                  <select
+                    aria-label={l("망령 종류", "Spectre")}
+                    disabled={busy}
+                    value={spectres[g.index] ?? ""}
+                    onChange={(e) => {
+                      setError(false);
+                      const next = { ...spectres };
+                      if (e.target.value) next[g.index] = e.target.value;
+                      else delete next[g.index];
+                      select(next);
+                      const costs = { ...baseCosts };
+                      delete costs[g.index];
+                      cost(costs);
+                    }}
+                  >
+                    <option value="">
+                      {l("원본 망령", "Original spectre")}
+                    </option>
+                    {[...result.spectres]
+                      .sort(
+                        (a, b) =>
+                          Number(b.name === "Vaal Guard") -
+                          Number(a.name === "Vaal Guard"),
+                      )
+                      .map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name === "Vaal Guard"
+                            ? l("바알 수호병", "Vaal Guard")
+                            : m.name}{" "}
+                          · {m.cost} · {m.id.split("/").pop()}
+                        </option>
+                      ))}
+                  </select>
+                  <label>
+                    {l(
+                      "기본 점유 (효율 적용 전)",
+                      "Base cost before efficiency",
+                    )}{" "}
+                    <input
+                      type="number"
+                      min={1}
+                      max={999}
+                      disabled={
+                        busy ||
+                        !(spectres[g.index] || (!g.override && g.selected))
+                      }
+                      value={baseCosts[g.index] ?? ""}
+                      placeholder={String(
+                        result.spectres.find(
+                          (m) => m.id === (spectres[g.index] ?? g.selected),
+                        )?.cost ?? "—",
+                      )}
+                      onChange={(e) => {
+                        setError(false);
+                        const costs = { ...baseCosts };
+                        if (e.target.value)
+                          costs[g.index] = Math.min(
+                            999,
+                            Math.max(1, Math.trunc(+e.target.value)),
+                          );
+                        else delete costs[g.index];
+                        cost(costs);
+                      }}
+                    />
+                  </label>
+                </div>
+              )}
               {n > 0 && !stale && (
                 <small>
                   {l("점유", "Spirit")} {fmt(g.spirit)} · {l("개체당", "Each")}{" "}
@@ -243,9 +336,12 @@ export function Original({ text, en }: { text: string; en: boolean }) {
           onClick={() => {
             setError(false);
             setCounts({});
+            quests(false);
+            select({});
+            cost({});
           }}
         >
-          {l("원본 수량 복원", "Reset counts")}
+          {l("원본 설정 복원", "Reset settings")}
         </button>
         <p>
           <small>
