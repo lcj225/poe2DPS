@@ -5,10 +5,11 @@ local json = require("dkjson")
 local request = assert(json.decode(io.read("*a")))
 print = function() end
 dofile("HeadlessWrapper.lua")
-newBuild()
+if not request.original then newBuild() end
 local function send(value)
     io.write(json.encode(value), "\n")
 end
+if request.original then return send(assert(loadfile("../../original.lua"))(request)) end
 if request.api or request.xml then return send(assert(loadfile("../../import.lua"))(request)) end
 local function unsupported(reason)
     send({status="unsupported", totalDps=json.null, warnings={reason}})
@@ -38,10 +39,16 @@ local c = request.character
 if not build.spec.tree.classes[c.classId] then return unsupported("CLASS") end
 build.characterLevelAutoMode = false
 build.characterLevel = c.level
-build.spec:ImportFromNodeList(nil,c.classId,0,0,request.passiveNodeIds,{},{},{})
+local ascId=0
+if c.ascendancy then
+    local asc=build.spec.tree.ascendNameMap[c.ascendancy] or build.spec.tree.internalAscendNameMap[c.ascendancy]
+    if not asc or asc.classId~=c.classId then return unsupported("PASSIVE") end
+    ascId=asc.ascendClassId
+end
+build.spec:ImportFromNodeList(nil,c.classId,ascId,0,request.passiveNodeIds,{},{},{})
 for _,id in ipairs(request.passiveNodeIds) do
     local node = build.spec.allocNodes[id]
-    if not node or node.ascendancyName then return unsupported("PASSIVE") end
+    if not node or (node.ascendancyName and node.ascendancyName~=build.spec.curAscendClassName) then return unsupported("PASSIVE") end
 end
 for _,equipment in ipairs(request.equipment) do
     build.itemsTab:CreateDisplayItemFromRaw(equipment.itemText)

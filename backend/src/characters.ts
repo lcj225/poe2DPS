@@ -4,6 +4,8 @@ import { existsSync, readFileSync } from "node:fs";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import {
   apiCharacter,
+  originalRequest,
+  originalResult,
   characterList,
   importRequest,
   importResult,
@@ -250,6 +252,22 @@ export function registerCharacters(
           .send({ connected: false });
       });
       api.get("/list", async (req) => characterList.parse(await get(req)));
+      api.post("/original", { bodyLimit: 6_000_000 }, async (req) => {
+        if (loading) throw new Failure(429, "BUSY");
+        const { text, counts } = originalRequest.parse(req.body);
+        const source = localSource(text);
+        if (!source.xml) throw new Failure(400, "FORMAT");
+        loading = true;
+        try {
+          return originalResult.parse(
+            await invoke({ original: source.xml, counts }),
+          );
+        } catch {
+          throw new Failure(502, "ENGINE");
+        } finally {
+          loading = false;
+        }
+      });
       api.post("/import", { bodyLimit: 6_000_000 }, async (req) => {
         if (loading) throw new Failure(429, "BUSY");
         const input = importRequest.parse(req.body);

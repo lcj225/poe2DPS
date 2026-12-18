@@ -6,6 +6,7 @@ export const buildSchema = z.strictObject({
     name: z.string().max(100),
     level: positive.max(100),
     classId: positive.optional(),
+    ascendancy: id.optional(),
   }),
   passiveNodeIds: z
     .array(positive)
@@ -183,3 +184,45 @@ export type Imported = z.infer<typeof importResult>;
 export const characterList = z.object({
   characters: z.array(characterSummary),
 });
+
+export const originalRequest = z.strictObject({
+  text: z.string().trim().min(1).max(4_000_000),
+  counts: z.record(z.string().regex(/^[1-9]\d{0,2}$/), z.int().min(0).max(100)),
+});
+export const originalResult = z
+  .object({
+    className: id,
+    ascendancy: id,
+    level: positive,
+    weaponSet: positive,
+    ascendancyNodes: z.array(positive),
+    stats: z.record(z.string(), z.number()),
+    totalDps: z.number().positive().nullable(),
+    warnings: z.array(id),
+    groups: z.array(
+      z.object({
+        index: positive,
+        name: id,
+        count: z.int().nonnegative(),
+        spirit: z.number().nonnegative().optional(),
+        skill: z.string().optional(),
+        dps: z.number().positive().optional(),
+        contribution: z.number().positive().optional(),
+        extra: z.number().nonnegative(),
+        unresolved: z.boolean(),
+        originalCount: z.int().nonnegative(),
+      }),
+    ),
+  })
+  .refine((r) =>
+    r.totalDps === null
+      ? r.warnings.length > 0
+      : !r.warnings.length &&
+        r.stats.SpiritUnreserved >= 0 &&
+        Math.abs(
+          r.groups.reduce((sum, g) => sum + (g.contribution ?? 0), 0) -
+            r.totalDps,
+        ) <
+          r.totalDps * 1e-8,
+  );
+export type OriginalResult = z.infer<typeof originalResult>;

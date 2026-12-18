@@ -376,3 +376,58 @@ test(
     assert.equal(r.json().totalDps, 9.05625);
   },
 );
+test(
+  "PoB2 original mode and ascendancy restrictions",
+  { skip: !process.argv.includes("--local") },
+  async (t) => {
+    const app = await createApp({});
+    t.after(() => app.close());
+    const send = client(app);
+    const calc = async (classId) =>
+      (
+        await app.inject({
+          method: "POST",
+          url: "/api/v1/calculations",
+          payload: {
+            ...build,
+            character: {
+              ...build.character,
+              classId,
+              ascendancy: "Infernalist",
+            },
+            passiveNodeIds: [39470],
+          },
+        })
+      ).json();
+    assert.equal((await calc(7)).status, "unsupported");
+    assert.equal((await calc(1)).status, "success");
+    const text =
+      '<PathOfBuilding2><Build className="Witch" ascendClassName="Infernalist" level="80" mainSocketGroup="1" targetVersion="0_1" characterLevelAutoMode="false"/><Tree activeSpec="1"><Spec classId="1" ascendClassId="1" nodes="54447,32699,39470" treeVersion="1_0"/></Tree><Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true" set1="true" set2="true"><Gem gemId="' +
+      "Metadata/Items/Gems/SkillGemSkeletalSniper" +
+      '" enabled="true" level="10" quality="0" count="3" nameSpec="Skeletal Sniper" enableGlobal1="true" enableGlobal2="true" skillId="SummonSkeletalSnipersPlayer" variantId="SkeletalSniper" skillMinion="RaisedSkeletonSniper"/></Skill></SkillSet></Skills></PathOfBuilding2>';
+    const run = async (counts) =>
+      (await send("original", { text, counts })).json();
+    assert.equal((await run({ 1: -1 })).error, "FORMAT");
+    const r = await run({});
+    assert.equal(r.ascendancy, "Infernalist");
+    assert.deepEqual(r.ascendancyNodes, [39470]);
+    assert.equal(r.totalDps, 29.925);
+    assert.equal(r.stats.SpiritReserved, 99);
+    const over = await run({ 1: 4 });
+    assert.equal(over.totalDps, null);
+    assert.ok(over.warnings.includes("SPIRIT"));
+    const unresolved = (
+      await send("original", {
+        text: text
+          .replaceAll("Snipers", "Warriors")
+          .replaceAll("Sniper", "Warrior")
+          .replace("RaisedSkeletonWarrior", "RaisedSkeletonWarriors"),
+        counts: {},
+      })
+    ).json();
+    assert.equal(unresolved.totalDps, null);
+    assert.ok(unresolved.warnings.includes("UNRESOLVED"));
+    assert.equal((await run({ 1: 2 })).totalDps, 19.95);
+    assert.equal((await run({ 1: 0 })).totalDps, null);
+  },
+);

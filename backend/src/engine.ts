@@ -2,7 +2,12 @@ import { execFile } from "node:child_process";
 import { resolve } from "node:path";
 import { resultSchema, type Build } from "@poe2dps/shared";
 export function invoke(
-  input: Build | { catalog: true } | { api: unknown } | { xml: string },
+  input:
+    | Build
+    | { catalog: true }
+    | { api: unknown }
+    | { xml: string }
+    | { original: string; counts: Record<string, number> },
 ): Promise<unknown> {
   return new Promise((accept, reject) => {
     const child = execFile(

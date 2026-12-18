@@ -29,7 +29,7 @@ export async function createApp(
         !n ||
         n.start ||
         n.mastery ||
-        n.ascendancyId ||
+        (n.ascendancyId && !b.character.ascendancy) ||
         !n.name ||
         repo.catalog.nodes[id] !== n.name
       )

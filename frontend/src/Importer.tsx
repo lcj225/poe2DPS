@@ -23,7 +23,7 @@ export function Importer({
   disabled,
 }: {
   en: boolean;
-  apply: (value: Imported) => void;
+  apply: (value: Imported, original?: string) => void;
   dirty: boolean;
   disabled: boolean;
 }) {
@@ -286,6 +286,14 @@ export function Importer({
               {preview.baseClass} {preview.ascendancy} {preview.league}
             </h3>
             <p>
+              {preview.source === "pob" && (
+                <strong>
+                  {l(
+                    "별도 편집기 변환 결과 · ",
+                    "Separate editor conversion · ",
+                  )}
+                </strong>
+              )}
               {l("패시브", "Passives")} {b.passiveNodeIds.length} ·{" "}
               {l("스킬 그룹", "Skill groups")} {b.skillGroups.length} ·{" "}
               {l("장비", "Items")} {b.equipment.length}
@@ -297,8 +305,8 @@ export function Importer({
             </ul>
             <p>
               {l(
-                "편집 가능한 항목만 적용합니다. 원본 캐릭터의 DPS는 검증되지 않았습니다.",
-                "Only editable fields are imported. Original character DPS is unverified.",
+                "편집기에는 지원 항목만 적용합니다. PoB2 코드는 원본 설정으로 별도 계산합니다.",
+                "Editor imports supported fields. PoB2 codes also use the original build for calculation.",
               )}
             </p>
             <button
@@ -314,11 +322,13 @@ export function Importer({
                   )
                 )
                   return;
-                apply(preview);
+                apply(preview, preview.source === "pob" ? text : undefined);
                 close();
               }}
             >
-              {l("빌드 적용", "Apply build")}
+              {preview.source === "pob"
+                ? l("원본 DPS 계산", "Calculate original DPS")
+                : l("빌드 적용", "Apply build")}
             </button>
           </>
         )}

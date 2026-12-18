@@ -11,7 +11,7 @@ local function setClass(id,asc)
     local class=assert(build.spec.tree.classes[id])
     b.character.classId=id
     out.baseClass=class.name
-    if asc and asc~="" and asc~="None" then out.ascendancy=asc; warn("ASCENDANCY") end
+    if asc and asc~="" and asc~="None" then out.ascendancy=asc; b.character.ascendancy=asc end
 end
 local ids={}
 local function passive(id)
