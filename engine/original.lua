@@ -3,6 +3,23 @@
 local request = ...
 local json = require("dkjson")
 loadBuildFromXML(request.original, "Local")
+-- PoB2 0.26 stores the persistent type counter on the summoner, but
+-- At your Command reads it from the minion. Repair only this missing
+-- actor on the existing modifier in this single-build worker.
+local commandNode=build.spec.allocNodes[35560]
+local commandFix=false
+if commandNode then
+    for _,mod in ipairs(commandNode.modList or {}) do
+        if mod.name=="MinionModifier" and mod.value.mod.name=="Damage" then
+            for _,tag in ipairs(mod.value.mod) do
+                if tag.type=="Multiplier" and tag.var=="PersistentMinionTypes" and not tag.actor then
+                    tag.actor="parent"
+                    commandFix=true
+                end
+            end
+        end
+    end
+end
 if request.spiritQuests then
     for _,q in ipairs(data.questRewards) do
         if q.useConfig and q.Stat and q.Stat:match("^%+%d+ to Spirit$") then
@@ -98,6 +115,10 @@ for _,row in ipairs(result.groups) do
 end
 for id in pairs(choices) do assert(byIndex[id] and byIndex[id].spectre,"Invalid spectre group") end
 local o=refresh()
+local types=build.calcsTab.mainEnv.modDB.multipliers
+result.persistentTypes=types.PersistentMinionTypes
+result.undeadTypes=types.PersistentUndeadMinionTypes
+result.commandFix=commandFix
 for _,key in ipairs({"Life","Mana","EnergyShield","Spirit","SpiritReserved","SpiritUnreserved","Str","Dex","Int","Armour","Evasion","FireResist","ColdResist","LightningResist","ChaosResist"}) do
     result.stats[key]=o[key]
 end

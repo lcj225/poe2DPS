@@ -202,6 +202,9 @@ export const originalResult = z
     weaponSet: positive,
     ascendancyNodes: z.array(positive),
     spiritQuests: z.boolean(),
+    persistentTypes: z.int().nonnegative().optional(),
+    undeadTypes: z.int().nonnegative().optional(),
+    commandFix: z.boolean().optional(),
     rotationDps: z.number().positive().optional(),
     gas: z
       .object({

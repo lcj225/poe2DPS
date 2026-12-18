@@ -430,6 +430,23 @@ test(
       assert.ok(Math.abs(total - result.rotationDps) < 1e-6);
     }
     checkRotation(r, ["Basic Attack", "Gas Arrow"]);
+    const path = text.replace(
+      "39470",
+      "39470,4739,22419,18407,47555,53697,3041,19240,46358,30979,44733,1433,95,8737,41511",
+    );
+    const control = (await send("original", { text: path, counts: {} })).json();
+    const commanded = (
+      await send("original", {
+        text: path.replace("41511", "41511,35560"),
+        counts: {},
+      })
+    ).json();
+    assert.equal(commanded.commandFix, true);
+    assert.equal(commanded.persistentTypes, 1);
+    assert.equal(commanded.undeadTypes, 1);
+    const attacks = commanded.groups[0].rotation;
+    assert.equal(attacks[0].damage, control.groups[0].rotation[0].damage);
+    assert.ok(attacks[1].damage > control.groups[0].rotation[1].damage);
     const spectre = text
       .replaceAll("SkeletalSniper", "SummonSpectre")
       .replaceAll("Skeletal Sniper", "Summon Spectre")

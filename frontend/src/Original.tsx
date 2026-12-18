@@ -298,6 +298,23 @@ export function Original({ text, en }: { text: string; en: boolean }) {
       </section>
       <section>
         <h2>{l("소환수 합계", "Minion total")}</h2>
+        {!stale && result?.persistentTypes !== undefined && (
+          <p>
+            {l("지속 소환수 종류", "Persistent types")} {result.persistentTypes}{" "}
+            · {l("언데드 종류", "Undead types")} {result.undeadTypes ?? "—"}
+            {result.commandFix && (
+              <>
+                <br />
+                <small>
+                  {l(
+                    "명령 스킬 피해에 At your Command 종류 수 보정 적용",
+                    "At your Command type count corrected for command damage",
+                  )}
+                </small>
+              </>
+            )}
+          </p>
+        )}
         {!stale && result?.rotationDps && (
           <>
             <h3>{l("혼합 공격 추정치", "Mixed attack estimate")}</h3>
